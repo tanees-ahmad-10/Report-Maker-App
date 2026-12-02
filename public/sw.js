@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hr-daily-report-manager-v4';
+const CACHE_NAME = 'hr-daily-report-manager-v5';
 const APP_SHELL = ['./', './index.html', './manifest.webmanifest', './app-icon.svg'];
 self.addEventListener('install', event => {
   event.waitUntil((async () => {

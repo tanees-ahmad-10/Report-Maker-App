@@ -12,7 +12,7 @@ const categories = ['Daily HR Report', 'General', 'Office', 'Operations', 'Sales
 const blankEmployee = () => ({ id: crypto.randomUUID(), name: '', report: '' });
 
 function App() {
-  const [page, setPage] = useState('create');
+  const [page, setPage] = useState('collections');
   const [periodType, setPeriodType] = useState('weekly');
   const [periodStart, setPeriodStart] = useState(() => { const d = new Date(); d.setDate(d.getDate() - 6); return d.toISOString().slice(0, 10); });
   const [periodEnd, setPeriodEnd] = useState(today());
@@ -254,8 +254,8 @@ function App() {
   }
 
   const nav = [
-    { id: 'collections', label: 'Daily Collections', icon: Users },
-    { id: 'create', label: 'Create Daily Report', icon: FilePlus2 },
+    { id: 'collections', label: 'Daily Reports', icon: Users },
+    { id: 'create', label: 'Create PDF Now', icon: FilePlus2 },
     { id: 'period', label: 'Weekly / Monthly', icon: CalendarDays },
     { id: 'history', label: 'Report History', icon: Archive },
     { id: 'backups', label: 'Backup & Restore', icon: ShieldCheck }
@@ -286,15 +286,15 @@ function App() {
       <main className="main-area">
         <header className="topbar">
           <button className="icon-button menu-button" onClick={() => setMobileMenu(true)}><Menu /></button>
-          <div className="breadcrumb">HR Workspace <span>/</span> {page === 'collections' ? 'Daily Collections' : page === 'create' ? 'Create Daily Report' : page === 'period' ? 'Weekly / Monthly Reports' : page === 'history' ? 'Report History' : 'Backup & Restore'}</div>
+          <div className="breadcrumb">HR Workspace <span>/</span> {page === 'collections' ? 'Daily Reports' : page === 'create' ? 'Create PDF Now' : page === 'period' ? 'Weekly / Monthly Reports' : page === 'history' ? 'Report History' : 'Backup & Restore'}</div>
           <div className="top-date"><CalendarDays size={15} /> {new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}</div>
         </header>
         <div className="content">
           {notice && <div className="notice"><CheckCircle2 size={17} /> {notice}<button onClick={() => setNotice('')}>×</button></div>}
           {page === 'collections' ? <DailyCollections onNotice={setNotice} /> : page === 'create' ? <>
             <div className="page-heading">
-              <div><div className="eyebrow">HUMAN RESOURCES</div><h1>Create daily work report</h1>
-                <p>Add each person’s daily update. All employee blocks will be combined into one CEO-ready PDF.</p></div>
+              <div><div className="eyebrow">QUICK REPORT</div><h1>Create a report PDF now</h1>
+                <p>Enter everyone’s updates and generate a PDF right away. To save reports one at a time, use Daily Reports.</p></div>
               <div className="heading-icon"><FileText size={25} /></div>
             </div>
             <div className="editor-layout">

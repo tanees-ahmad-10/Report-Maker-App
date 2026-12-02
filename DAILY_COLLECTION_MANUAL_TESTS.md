@@ -1,26 +1,22 @@
-# Daily Report Collection — Manual Verification Checklist
+# Daily Reports — Manual Verification Checklist
 
 Use this checklist after installing dependencies and running the application.
 
-1. Add at least three regular employees in **Daily Collections** and keep them Active.
-2. Create a collection for a chosen date. Confirm all three appear as Pending.
-3. Add a fourth employee as a one-day-only member. Confirm they appear as Pending and are not added to the regular directory.
-4. Enter a report for one employee and save. Confirm the status becomes Received and the progress count updates.
-5. Close the browser/app completely, reopen it, and open the same collection. Confirm the saved report and pending list remain.
-6. Enter and save the remaining reports. Confirm the collection becomes Completed.
-7. Generate a draft before all submissions in a separate test collection. Confirm the PDF says DRAFT — INCOMPLETE and lists pending names.
-8. Confirm Finalize is disabled while any expected member is Pending.
-9. Finalize a completed collection. Confirm the final PDF is generated and the collection becomes Finalized.
-10. Reopen the finalized collection for revision. Confirm the earlier PDF version remains in the version list.
-11. Edit a received report and save it again. Confirm Received remains set, the updated text appears, and only one submission exists for that member.
-12. Remove a member after saving their report. Confirm the expected/pending counts recalculate, the directory record and submission remain, and the collection summary still includes the saved report.
-13. Export a manual backup. Confirm it contains collections, members, submissions, PDF versions, and employee records.
-14. Restore a version 1 backup created by the original app and confirm its reports and employees are restored without collection data being required.
-15. Restore a version 2 backup in a test profile/device and confirm PDF versions/files and an unfinished collection resume with correct pending/received states.
-16. Generate a weekly/monthly report and confirm submissions from collections appear grouped by employee/date, without duplicating matching legacy daily reports.
-17. Deactivate a regular employee and create a new collection. Confirm the inactive employee is not prepopulated.
-18. Upgrade a test IndexedDB database at schema version 3. Confirm existing reports remain and the collection/submission/PDF-version stores are added.
-19. Build/deploy the PWA, load it once online, then open it offline. Confirm the current shell and hashed JS/CSS assets are served from the new cache version.
-20. For Android, sync the built `dist/` assets to the Capacitor project and verify an installed APK opens collections and saved data in airplane mode.
+1. Open **Daily Reports**, choose a date, and select **Open day**. Confirm the page starts empty without a preloaded employee list or pending members.
+2. Try to save with only a name or only a report. Confirm the app asks for both and does not create an entry.
+3. Enter one person’s name and report, then select **Save report**. Confirm the saved entry appears in the list and no PDF is generated.
+4. Add a second person and report. Confirm both entries remain visible and the PDF history is still empty until **Generate combined PDF** is selected.
+5. Try adding the same name twice. Confirm the app asks you to edit the existing report instead of creating a duplicate.
+6. Edit a saved report and save the changes. Confirm the updated name/text appears and only one entry remains for that person.
+7. Close and reopen the app, open the same date, and confirm the saved reports are still there.
+8. Select **Generate combined PDF**. Confirm the PDF contains every saved person/report and no pending-employee list.
+9. Edit or add a report after generating a PDF. Confirm the previous PDF remains in history and a newly generated PDF has the updated content.
+10. Open a different date and add a report. Confirm it is separate from the first day; return to the first date and confirm its entries remain.
+11. Export a manual backup. Confirm it contains saved daily entries and generated PDF versions; restore it in a test profile and confirm the entries remain editable.
+12. Restore a version 1 backup created by the original app and confirm its existing reports and employees are restored.
+13. Generate a weekly/monthly report and confirm saved Daily Reports entries appear grouped by employee/date without duplicating matching legacy daily reports.
+14. Upgrade a test IndexedDB database at schema version 3. Confirm existing reports remain and the collection/submission/PDF-version stores are added.
+15. Build/deploy the PWA, load it once online, then open it offline. Confirm the current shell and hashed JS/CSS assets are served from the new cache version.
+16. For Android, sync the built `dist/` assets and verify an installed APK can save and reopen entries in airplane mode.
 
 Build/test note: these are manual acceptance steps. They are not claimed as executed merely by being included in this file.

@@ -86,3 +86,15 @@
 .pdf-version-list span{font-size:9px;color:#8993a4}
 @media(max-width:950px){.collection-grid{grid-template-columns:1fr}.collection-history-panel{grid-column:auto}}
 @media(max-width:650px){.collection-create-panel,.directory-panel,.collection-history-panel,.collection-progress-panel,.collection-add-panel,.collection-members-panel,.collection-pdf-panel{padding:15px}.collection-list-row{grid-template-columns:1fr auto;gap:6px}.collection-list-date{grid-column:1}.collection-list-row>strong{grid-column:1}.collection-list-meta{grid-column:1}.collection-list-row .collection-status{grid-column:2;grid-row:1/4}.collection-stats{grid-template-columns:repeat(2,1fr)}.collection-pdf-actions>*{flex:1;justify-content:center;font-size:10px}.directory-add{align-items:stretch}.directory-add input,.directory-add select{font-size:10px}.collection-title-line h2{font-size:17px}}
+.simple-daily-page{display:grid;gap:16px}
+.simple-day-start,.simple-day-history{padding:22px}
+.simple-day-start>.panel-heading>svg,.simple-day-history>.panel-heading>svg{color:#6879dc;flex-shrink:0}
+.simple-day-controls{display:flex;align-items:center;gap:10px}
+.simple-day-controls input,.simple-report-input,.simple-report-textarea{width:100%;min-width:0;border:1px solid #e2e7f0;border-radius:8px;padding:11px 12px;font:inherit;font-size:12px;color:#34415a;background:#fff;outline:none}
+.simple-day-controls input:focus,.simple-report-input:focus,.simple-report-textarea:focus{border-color:#8796e8;box-shadow:0 0 0 3px #8796e81a}
+.simple-report-input{margin-bottom:16px}
+.simple-report-textarea{min-height:145px;resize:vertical;line-height:1.6}
+.simple-report-actions{display:flex;align-items:center;gap:9px;margin-top:12px}
+.collection-member-heading>strong{font-size:12px;color:#34415a}
+.collection-list-row>.text-action{justify-self:end}
+@media(max-width:650px){.simple-day-start,.simple-day-history{padding:15px}.simple-day-controls{align-items:stretch;flex-direction:column}.simple-day-controls .primary-button{width:100%}.simple-report-actions>*{flex:1}}

@@ -166,7 +166,7 @@ export async function saveSubmission(submission) {
     collectionRequest.onsuccess = () => {
       const collection = collectionRequest.result;
       const member = collection?.members?.find(item => item.id === submission.memberId);
-      if (!collection || !member || member.status === 'removed' || collection.status === 'finalized') {
+      if (!collection || !member || member.status === 'removed') {
         tx.abort();
         return;
       }
@@ -199,8 +199,6 @@ export async function savePdfVersion(version) {
       const collection = req.result;
       if (collection) {
         collection.currentVersion = Math.max(collection.currentVersion || 0, version.versionNumber || 1);
-        collection.status = version.documentStatus === 'final' ? 'finalized' : collection.status;
-        collection.finalizedAt = version.documentStatus === 'final' ? version.generatedAt : collection.finalizedAt;
         collection.updatedAt = Date.now();
         tx.objectStore(COLLECTION_STORE).put(collection);
       }

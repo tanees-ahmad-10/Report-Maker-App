@@ -5,15 +5,15 @@ A local-first HR reporting app for Android and PC. It uses one React + Vite code
 ## Included features
 
 - Daily report with multiple employees
-- Daily Report Collections: collect employee reports gradually and resume after closing the app
-- Active regular employee directory with automatic daily prepopulation and one-day extra members
-- Pending / Received tracking, progress dashboard, draft and finalized PDF versions
+- Daily Reports page: save each person’s report as it arrives and resume later
+- Generate one combined daily PDF when you decide all reports for that day have been entered
+- Edit saved entries and reopen earlier PDF versions
 - Recently used employee-name directory
 - Weekly and monthly employee-wise consolidated reports
 - A4 PDF generation, report history, search and reprint
 - Local IndexedDB storage on each device, including durable collection/member/submission records
 - Automatic on-device snapshots (latest five retained)
-- Manual JSON backup including saved PDFs, unfinished collections, pending members and submissions
+- Manual JSON backup including saved daily entries, PDF versions and older collection data
 - Restore an automatic snapshot or import a portable backup
 - Android PDF sharing through the Android share/print sheet
 - Installable offline PWA for PC
@@ -77,8 +77,8 @@ The app UI is bundled into the Android app, so opening it does not require Verce
 
 Open **Backup & Restore**:
 
-1. **Automatic snapshots:** created after meaningful report and collection changes and keep the latest five snapshots on that device. They can be restored from the same screen.
-2. **Manual export:** creates a portable `.json` backup containing employee names, daily and period reports, collections, expected members, pending/received states, submissions, PDF versions and saved PDFs.
+1. **Automatic snapshots:** created after meaningful report changes and keep the latest five snapshots on that device. They can be restored from the same screen.
+2. **Manual export:** creates a portable `.json` backup containing employee names, daily and period reports, saved entries, PDF versions and older collection/member/submission data.
 3. **Restore / transfer:** choose a backup file from either device. Restoring replaces the current local records, so export the current data first if needed.
 
 For a safe transfer: export on Android, copy the JSON file to the PC, then import it in the PC app (or vice versa).
@@ -95,25 +95,23 @@ The updated app upgrades the existing IndexedDB database from version 3 to versi
 - jsPDF currently uses its built-in Helvetica font. Urdu/Arabic and complex-script output needs an embedded Unicode font to render correctly.
 - This source project is Android-ready, but the APK must be built in an environment with Android Studio/SDK installed. No signed APK is included.
 
-## Daily Report Collections
+## Daily Reports
 
-1. Open **Daily Collections** from the sidebar.
-2. Add your regular employees in the directory and keep the employees who should be preloaded marked Active.
-3. Create a collection for the reporting date. Every active regular employee is added automatically as Pending.
-4. When an employee sends their report, choose **Enter report**, write the work, and select **Save report**. The member changes to Received after the local database confirms the save.
-5. Close the app whenever needed. Reopen **Daily Collections**, choose the saved collection, and continue. The collection, submissions and pending list are stored locally.
-6. Add directory employees later or add a one-day-only employee. Remove a person from that day's expected list without deleting their permanent directory record.
-7. Generate a Draft PDF at any time. It is marked incomplete and lists pending employees. **Finalize & generate PDF** becomes available only after all expected members have submitted.
-8. Reopened finalized collections retain earlier PDF versions.
+1. Open **Daily Reports** from the sidebar and choose the reporting date.
+2. Select **Open day**. The page opens a saved day if one already exists, or starts a new empty day.
+3. Enter one person’s name and report, then select **Save report**. Repeat as more reports arrive; saving an entry does not generate a PDF.
+4. Close the app whenever needed. Reopen **Daily Reports** and open the saved day to continue.
+5. When you have added all the reports you need, select **Generate combined PDF**. The PDF contains the saved entries for that day.
+6. Edit saved entries and generate another PDF if you need an updated version. Earlier generated PDFs remain available in the day’s history.
 
-Weekly and monthly reports now include saved submissions from Daily Report Collections as well as older saved daily reports.
+There is no required employee directory or pending list in this workflow. The app saves the entries locally on the current device. Weekly and monthly reports include these saved entries as well as older saved daily reports.
 
 ## Verification status
 
-- `npm run build` passed. Vite emitted a warning that the largest minified JavaScript chunk is about 600 kB.
-- The production preview returned HTTP 200 for the app shell, hashed JavaScript/CSS, manifest, app icon and service worker. Offline behavior in a real browser was not manually exercised.
+- `npm run build` passed. Vite emitted a warning that the largest minified JavaScript chunk is about 591 kB.
+- The production preview returned HTTP 200 for the updated app shell, hashed JavaScript/CSS, manifest, app icon and v5 service worker. Offline behavior in a real browser was not manually exercised.
 - No automated test, lint, or type-check scripts are configured. Follow [DAILY_COLLECTION_MANUAL_TESTS.md](./DAILY_COLLECTION_MANUAL_TESTS.md) for the manual acceptance checks; those checks have not been run.
-- `npm run android:sync`, `cd android && ./gradlew --no-daemon assembleDebug`, and `assembleRelease` passed with JDK 21 and Android SDK 35. The debug APK signature and package metadata were verified; the release APK is unsigned. No Android device was attached, so installation and on-device behavior were not tested.
+- `npm run android:sync`, `cd android && ./gradlew --no-daemon assembleDebug assembleRelease` passed with JDK 21 and Android SDK 35. The debug APK signature was verified; the release APK is unsigned. No Android device was attached, so installation and on-device behavior were not tested.
 
 ## GitHub Copilot review
 
