@@ -32,7 +32,7 @@ A local-first HR reporting app for Android and PC. It uses one React + Vite code
 
 - Node.js 20+
 - npm
-- For Android: Android Studio, Android SDK and a compatible JDK
+- For Android: Android Studio, Android SDK and JDK 21
 
 ## Run on PC
 
@@ -52,18 +52,24 @@ Open the site once while online, then use the browser's **Install app** option. 
 
 ## Build Android APK
 
+Generate the Android project once, then sync the web app into it:
+
 ```bash
 npm install
-npx cap add android
+npm run android:add
 npm run android:sync
 npm run android:open
 ```
 
-In Android Studio, wait for Gradle sync, then choose **Build > Build Bundle(s) / APK(s) > Build APK(s)**. The resulting APK can be installed on your Android phone. For later code changes, run:
+In Android Studio, wait for Gradle sync, then choose **Build > Build Bundle(s) / APK(s) > Build APK(s)**. The debug APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`. For later web-code changes, run:
 
 ```bash
 npm run android:sync
 ```
+
+`npm run android:add` is a one-time setup step; do not rerun it for later updates. Android Studio and the Android SDK are required to compile and install the APK.
+
+To build a release variant, run `cd android && ./gradlew assembleRelease`. Without a configured release signing key, Gradle produces `android/app/build/outputs/apk/release/app-release-unsigned.apk`; this unsigned APK must be signed before normal installation or distribution.
 
 The app UI is bundled into the Android app, so opening it does not require Vercel or an internet connection. Android backup export uses the system share sheet; PDF output uses the Android share/print sheet.
 
@@ -104,11 +110,10 @@ Weekly and monthly reports now include saved submissions from Daily Report Colle
 
 ## Verification status
 
-- `npm install` completed. npm reported two dependency audit findings (one high and one critical).
-- `npm run build` passed. Vite emitted a warning that the main minified JavaScript chunk is about 600 kB.
-- A production-preview HTTP smoke test returned 200 for the app shell, hashed JavaScript/CSS, manifest, app icon, and v4 service worker. Offline behavior in a real browser was not manually exercised.
+- `npm run build` passed. Vite emitted a warning that the largest minified JavaScript chunk is about 600 kB.
+- The production preview returned HTTP 200 for the app shell, hashed JavaScript/CSS, manifest, app icon and service worker. Offline behavior in a real browser was not manually exercised.
 - No automated test, lint, or type-check scripts are configured. Follow [DAILY_COLLECTION_MANUAL_TESTS.md](./DAILY_COLLECTION_MANUAL_TESTS.md) for the manual acceptance checks; those checks have not been run.
-- Android build/device validation was unavailable in this checkout: the Android project directory and `adb` are absent, and `ANDROID_HOME` / `ANDROID_SDK_ROOT` are unset. No Android build or device test is claimed.
+- `npm run android:sync`, `cd android && ./gradlew --no-daemon assembleDebug`, and `assembleRelease` passed with JDK 21 and Android SDK 35. The debug APK signature and package metadata were verified; the release APK is unsigned. No Android device was attached, so installation and on-device behavior were not tested.
 
 ## GitHub Copilot review
 
