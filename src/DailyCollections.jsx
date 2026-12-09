@@ -29,6 +29,8 @@ export default function DailyCollections({ onNotice, onRefreshDirectory }) {
   const [versions, setVersions] = useState([]);
   const [reportDate, setReportDate] = useState(localToday());
   const [personName, setPersonName] = useState('');
+  const [personMode, setPersonMode] = useState('account');
+  const [selectedEmployeeId, setSelectedEmployeeId] = useState('');
   const [reportText, setReportText] = useState('');
   const [editingMemberId, setEditingMemberId] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -52,6 +54,8 @@ export default function DailyCollections({ onNotice, onRefreshDirectory }) {
     setSelectedId(id);
     setEditingMemberId(null);
     setPersonName('');
+    setSelectedEmployeeId('');
+    setPersonMode('account');
     setReportText('');
   }
 
@@ -72,17 +76,19 @@ export default function DailyCollections({ onNotice, onRefreshDirectory }) {
     }
 
     const now = Date.now();
+    const expectedMembers = directoryEmployees.map(person => ({ id: uid(), collectionId: null, employeeId: person.id, employeeNameSnapshot: person.name, status: 'pending', addedAt: now }));
     const collection = {
       id: uid(),
       title: 'Daily Work Report',
       reportDate,
       status: 'in_progress',
-      members: [],
+      members: expectedMembers,
       createdAt: now,
       updatedAt: now,
       currentVersion: 0
     };
 
+    collection.members = collection.members.map(member => ({ ...member, collectionId: collection.id }));
     try {
       await saveCollection(collection);
       await createAutoBackup();
@@ -96,18 +102,23 @@ export default function DailyCollections({ onNotice, onRefreshDirectory }) {
   function editReport(submission) {
     setEditingMemberId(submission.memberId);
     setPersonName(submission.employeeNameSnapshot || '');
+    setSelectedEmployeeId(submission.employeeId || '');
+    setPersonMode('manual');
     setReportText(submission.reportText || '');
   }
 
   function cancelEdit() {
     setEditingMemberId(null);
     setPersonName('');
+    setSelectedEmployeeId('');
+    setPersonMode('account');
     setReportText('');
   }
 
   async function saveReport() {
     if (!selected) return;
-    const name = cleanName(personName);
+    const selectedPerson = directoryEmployees.find(person => person.id === selectedEmployeeId);
+    const name = cleanName(personMode === 'account' ? selectedPerson?.name : personName);
     const report = reportText.trim();
     if (!name || !report) {
       onNotice('Enter both the person’s name and their report.');
@@ -134,7 +145,7 @@ export default function DailyCollections({ onNotice, onRefreshDirectory }) {
       const member = existingMember || reusableMember || {
         id: uid(),
         collectionId: selected.id,
-        employeeId: `daily-${uid()}`,
+        employeeId: selectedPerson?.id || directoryEmployees.find(person => person.name.toLocaleLowerCase() === name.toLocaleLowerCase())?.id || `daily-${uid()}`,
         employeeNameSnapshot: name,
         status: 'pending',
         addedAt: Date.now()
@@ -268,9 +279,19 @@ export default function DailyCollections({ onNotice, onRefreshDirectory }) {
               <p>Save each report as it arrives. Nothing is generated until you press the button below.</p></div>
             <Users size={20} />
           </div>
-          <label htmlFor="daily-person-name">PERSON’S NAME</label>
-          <input id="daily-person-name" list="daily-employee-directory" className="simple-report-input" value={personName} onChange={event => setPersonName(event.target.value)} placeholder="Enter person’s name" />
-          <datalist id="daily-employee-directory">{directoryEmployees.map(person => <option key={person.id} value={person.name} />)}</datalist>
+          <label htmlFor="daily-person-mode">EMPLOYEE</label>
+          <select id="daily-person-mode" className="simple-report-input" value={personMode === 'manual' ? '__manual__' : selectedEmployeeId} onChange={event => {
+            if (event.target.value === '__manual__') { setPersonMode('manual'); setSelectedEmployeeId(''); setPersonName(''); }
+            else { setPersonMode('account'); setSelectedEmployeeId(event.target.value); setPersonName(''); }
+          }}>
+            <option value="">Select an employee account…</option>
+            {directoryEmployees.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}
+            <option value="__manual__">＋ Enter a name manually</option>
+          </select>
+          {personMode === 'manual' && <>
+            <label htmlFor="daily-person-name">ENTER NAME</label>
+            <input id="daily-person-name" className="simple-report-input" value={personName} onChange={event => setPersonName(event.target.value)} placeholder="Enter employee name" />
+          </>}
           <label htmlFor="daily-person-report">WORK REPORT</label>
           <textarea id="daily-person-report" className="simple-report-textarea" value={reportText} onChange={event => setReportText(event.target.value)} placeholder="Enter the work they completed..." />
           <div className="simple-report-actions">
@@ -281,19 +302,25 @@ export default function DailyCollections({ onNotice, onRefreshDirectory }) {
 
         <section className="panel simple-day-history">
           <div className="panel-heading">
-            <div><h2>Reports saved for this day</h2><p>You can edit a saved report before or after creating the PDF.</p></div>
-            <span className="step">{submissions.length}</span>
+            <div><h2>Employee status for this day</h2><p>Green = report received · Gray = pending · Red = no report recorded.</p></div>
+            <span className="step">{submissions.length}/{(selected.members || []).filter(member => member.status !== 'removed').length}</span>
           </div>
-          {submissions.length ? <div className="collection-member-list">
-            {submissions.map(submission => <article className="collection-member-card" key={submission.memberId}>
-              <div className="collection-member-heading">
-                <strong>{submission.employeeNameSnapshot}</strong>
-                <button className="text-action" onClick={() => editReport(submission)}>Edit</button>
-              </div>
-              <p className="saved-report-preview">{submission.reportText}</p>
-              <span className="submission-time">Saved {new Date(submission.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
-            </article>)}
-          </div> : <div className="collection-empty">No reports saved yet. Add the first person above.</div>}
+          <div className="collection-member-list">
+            {(selected.members || []).filter(member => member.status !== 'removed').map(member => {
+              const submission = submissions.find(item => item.memberId === member.id);
+              const status = submission ? 'received' : member.status === 'pending' ? 'pending' : 'missing';
+              return <article className={`collection-member-card daily-status-card status-${status}`} key={member.id}>
+                <div className="collection-member-heading">
+                  <strong>{member.employeeNameSnapshot}</strong>
+                  <span className={`calendar-status-pill ${status}`}>{status === 'received' ? 'Report received' : status === 'pending' ? 'Pending' : 'Not received'}</span>
+                  {submission && <button className="text-action" onClick={() => editReport(submission)}>Edit</button>}
+                </div>
+                {submission ? <><p className="saved-report-preview">{submission.reportText}</p><span className="submission-time">Saved {new Date(submission.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span></> : <p className="saved-report-preview">{status === 'pending' ? 'Waiting for this employee’s report.' : 'No report was recorded for this employee on this date.'}</p>}
+              </article>;
+            })}
+            {!(selected.members || []).filter(member => member.status !== 'removed').length && <div className="collection-empty">No employees were scheduled for this day. Add a report using an account or a manual name.</div>}
+            {submissions.filter(submission => !(selected.members || []).some(member => member.id === submission.memberId)).map(submission => <article className="collection-member-card status-received" key={submission.memberId}><div className="collection-member-heading"><strong>{submission.employeeNameSnapshot}</strong><span className="calendar-status-pill received">Report received</span><button className="text-action" onClick={() => editReport(submission)}>Edit</button></div><p className="saved-report-preview">{submission.reportText}</p></article>)}
+          </div>
         </section>
 
         <section className="panel simple-day-history">
