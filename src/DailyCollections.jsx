@@ -18,7 +18,7 @@ const dateLabel = date => new Date(`${date}T00:00:00`).toLocaleDateString(undefi
   weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
 });
 
-export default function DailyCollections({ onNotice }) {
+export default function DailyCollections({ onNotice, onRefreshDirectory }) {
   const [collections, setCollections] = useState([]);
   const [directoryEmployees, setDirectoryEmployees] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
@@ -159,6 +159,8 @@ export default function DailyCollections({ onNotice }) {
         createdAt: existingSubmission?.createdAt || now
       });
       await saveEmployee(name);
+      await onRefreshDirectory?.();
+      await refresh();
       await createAutoBackup();
       await openCollection(selected.id);
       onNotice(`${name}'s report was saved. Add another person or generate the combined PDF when ready.`);
