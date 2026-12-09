@@ -4,7 +4,7 @@ import { saveEmployeeRecord, setEmployeeActive, getCollections, getSubmissions, 
 
 const pad = value => String(value).padStart(2, '0');
 const dateKey = date => `${date.getFullYear()}-${pad(date.getMonth()+1)}-${pad(date.getDate())}`;
-const sameEmployee = (entry, person) => entry.employeeId === person.id || String(entry.employeeNameSnapshot || '').trim().toLocaleLowerCase() === person.name.trim().toLocaleLowerCase();
+const sameEmployee = (entry, person) => Boolean(entry && person && (entry.employeeId === person.id || String(entry.employeeNameSnapshot || '').trim().toLocaleLowerCase() === person.name.trim().toLocaleLowerCase()));
 
 export default function EmployeeDirectory({ employees, onRefresh, onNotice }) {
   const [query,setQuery]=useState(''),[name,setName]=useState(''),[editingId,setEditingId]=useState(null),[showForm,setShowForm]=useState(false),[busy,setBusy]=useState(false);
@@ -29,7 +29,7 @@ export default function EmployeeDirectory({ employees, onRefresh, onNotice }) {
       setCalendarBusy(true);
       try{
         const collections=await getCollections();
-        const rows=await Promise.all(collections.map(async collection=>({collection,submissions:await getSubmissions(collection.id)})));
+        const rows=await Promise.all(collections.filter(Boolean).map(async collection=>({collection,submissions:(await getSubmissions(collection.id)).filter(Boolean)})));
         if(!cancelled)setCalendarRows(rows);
       }catch(error){if(!cancelled)onNotice(error.message||'Could not load employee report calendar.')}
       finally{if(!cancelled)setCalendarBusy(false)}
@@ -43,17 +43,17 @@ export default function EmployeeDirectory({ employees, onRefresh, onNotice }) {
   const cells=[...Array(offset).fill(null),...Array.from({length:daysInMonth},(_,i)=>i+1)];
   while(cells.length%7)cells.push(null);
   function getDayStatus(key){
-    const row=calendarRows.find(item=>item.collection.reportDate===key);
+    const row=calendarRows.find(item=>item?.collection?.reportDate===key);
     if(!row)return 'none';
-    const submission=row.submissions.find(item=>sameEmployee(item,selectedEmployee));
+    const submission=(row.submissions||[]).find(item=>sameEmployee(item,selectedEmployee));
     if(submission)return 'received';
-    const member=(row.collection.members||[]).find(item=>item.status!=='removed'&&(item.employeeId===selectedEmployee.id||String(item.employeeNameSnapshot||'').trim().toLocaleLowerCase()===selectedEmployee.name.trim().toLocaleLowerCase()));
+    const member=(row.collection.members||[]).filter(Boolean).find(item=>item.status!=='removed'&&(item.employeeId===selectedEmployee.id||String(item.employeeNameSnapshot||'').trim().toLocaleLowerCase()===selectedEmployee.name.trim().toLocaleLowerCase()));
     if(member?.status==='pending')return 'pending';
     return selectedEmployee.active===false?'none':'missing';
   }
-  const selectedRow=calendarRows.find(item=>item.collection.reportDate===selectedDate);
+  const selectedRow=calendarRows.find(item=>item?.collection?.reportDate===selectedDate);
   const selectedSubmission=selectedRow?.submissions.find(item=>sameEmployee(item,selectedEmployee));
-  const selectedMember=selectedRow?.collection.members?.find(item=>item.status!=='removed'&&(item.employeeId===selectedEmployee.id||String(item.employeeNameSnapshot||'').trim().toLocaleLowerCase()===selectedEmployee.name.trim().toLocaleLowerCase()));
+  const selectedMember=selectedRow?.collection.members?.filter(Boolean).find(item=>item.status!=='removed'&&(item.employeeId===selectedEmployee.id||String(item.employeeNameSnapshot||'').trim().toLocaleLowerCase()===selectedEmployee.name.trim().toLocaleLowerCase()));
 
   function chooseCalendarDate(key){
     const row=calendarRows.find(item=>item.collection.reportDate===key);
@@ -77,7 +77,7 @@ export default function EmployeeDirectory({ employees, onRefresh, onNotice }) {
       }
       const allSubmissions=await getSubmissions(collection.id);
       let member=(collection.members||[]).find(item=>item.status!=='removed'&&(item.employeeId===selectedEmployee.id||String(item.employeeNameSnapshot||'').trim().toLocaleLowerCase()===selectedEmployee.name.trim().toLocaleLowerCase()));
-      const previous=allSubmissions.find(item=>sameEmployee(item,selectedEmployee));
+      const previous=allSubmissions.filter(Boolean).find(item=>sameEmployee(item,selectedEmployee));
       if(!member&&previous)member=(collection.members||[]).find(item=>item.id===previous.memberId);
       if(!member)member={id:(globalThis.crypto?.randomUUID&&globalThis.crypto.randomUUID())||('member-'+Math.random().toString(36).slice(2)),collectionId:collection.id,employeeId:selectedEmployee.id,employeeNameSnapshot:selectedEmployee.name,status:'pending',addedAt:now};
       await saveCollectionMember({...member,collectionId:collection.id,employeeId:selectedEmployee.id,employeeNameSnapshot:selectedEmployee.name,status:'pending',updatedAt:now});
@@ -85,7 +85,7 @@ export default function EmployeeDirectory({ employees, onRefresh, onNotice }) {
       await saveEmployee(selectedEmployee.name,now);
       await createAutoBackup();
       const collections=await getCollections();
-      const rows=await Promise.all(collections.map(async item=>({collection:item,submissions:await getSubmissions(item.id)})));
+      const rows=await Promise.all(collections.filter(Boolean).map(async item=>({collection:item,submissions:(await getSubmissions(item.id)).filter(Boolean)})));
       setCalendarRows(rows);
       setReportDraft(report);
       onNotice(selectedEmployee.name+' report for '+selectedDate+' was saved.');
@@ -94,7 +94,7 @@ export default function EmployeeDirectory({ employees, onRefresh, onNotice }) {
   }
 
   const counts={received:0,missing:0,pending:0};
-  calendarRows.forEach(row=>{const status=getDayStatus(row.collection.reportDate);if(status!=='none')counts[status]++});
+  if(selectedEmployee)calendarRows.filter(row=>row?.collection).forEach(row=>{const status=getDayStatus(row.collection.reportDate);if(status!=='none')counts[status]++});
 
   if(selectedEmployee)return <div className="accounts-page">
     <div className="account-detail-heading">
