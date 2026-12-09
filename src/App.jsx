@@ -29,6 +29,7 @@ function App() {
   const [date, setDate] = useState(today());
   const [employees, setEmployees] = useState([blankEmployee()]);
   const [documents, setDocuments] = useState([]);
+  const [accountDailyReports, setAccountDailyReports] = useState([]);
   const [periodEntries, setPeriodEntries] = useState([]);
   const [savedEmployees, setSavedEmployees] = useState([]);
   const [activeEmployeeId, setActiveEmployeeId] = useState(null);
@@ -55,9 +56,19 @@ function App() {
       if (legacyNames.size) await Promise.all([...legacyNames.values()].map(person => saveEmployee(person.name, person.lastUsedAt)));
       // Migrate names from earlier Daily Reports submissions into the permanent directory.
       const collections = await getCollections();
-      for (const collection of collections) {
-        const submissions = await getSubmissions(collection.id);
+      const historyEntries = [];
+      for (const collection of collections.filter(Boolean)) {
+        const submissions = (await getSubmissions(collection.id)).filter(Boolean);
         for (const submission of submissions) {
+          const employeeName = String(submission.employeeNameSnapshot || '').trim().replace(/\\s+/g, ' ');
+          const reportText = String(submission.reportText || '').trim();
+          if (employeeName && reportText) historyEntries.push({
+            id: `account-daily-${collection.id}-${submission.id}`,
+            name: `${employeeName} — Daily Report`, category: 'Daily HR Report', date: collection.reportDate,
+            reportType: 'employee-daily', collectionId: collection.id, memberId: submission.memberId,
+            employees: [{ name: employeeName, report: reportText }],
+            createdAt: submission.updatedAt || submission.createdAt || collection.updatedAt || collection.createdAt || 0
+          });
           const cleanName = String(submission.employeeNameSnapshot || '').trim().replace(/\\s+/g, ' ');
           const id = cleanName.toLocaleLowerCase();
           if (cleanName && !knownNames.has(id)) {
@@ -66,6 +77,7 @@ function App() {
           }
         }
       }
+      setAccountDailyReports(historyEntries.sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.createdAt - a.createdAt));
       setSavedEmployees(await getEmployees());
     }
     catch { setNotice('Could not access local document storage. Try a modern browser.'); }
@@ -82,16 +94,22 @@ function App() {
     try { setBackups(await getBackupSnapshots()); } catch { /* shown in backup page if storage is unavailable */ }
   }
 
+  const historyDocuments = useMemo(() => {
+    const generated = new Set(documents.map(doc => `${doc.collectionId || ''}:${(doc.employees || []).map(person => `${String(person.name || '').trim().toLowerCase()}|${String(person.report || '').trim()}`).join('||')}`));
+    const accountEntries = accountDailyReports.filter(entry => !generated.has(`${entry.collectionId || ''}:${(entry.employees || []).map(person => `${String(person.name || '').trim().toLowerCase()}|${String(person.report || '').trim()}`).join('||')}`));
+    return [...documents, ...accountEntries].sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || 0) - (a.createdAt || 0));
+  }, [documents, accountDailyReports]);
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return documents;
-    return documents.filter(d => {
+    if (!q) return historyDocuments;
+    return historyDocuments.filter(d => {
       const employeeText = (d.employees || []).map(e => `${e.name} ${e.report}`).join(' ');
       const periodText = (d.periodEntries || []).map(person => `${person.name} ${(person.reports || []).map(entry => entry.report).join(' ')}`).join(' ');
       return [d.name, d.category, d.date, d.dateStart, d.dateEnd, d.content, employeeText, periodText]
         .some(v => String(v || '').toLowerCase().includes(q));
     });
-  }, [documents, query]);
+  }, [historyDocuments, query]);
 
   function updateEmployee(id, field, value) {
     setEmployees(current => current.map(e => e.id === id ? { ...e, [field]: value } : e));
@@ -406,9 +424,9 @@ function App() {
               <div className="heading-icon"><Archive size={25} /></div>
             </div>
             <div className="stats-row">
-              <div className="stat-card"><span>Total reports</span><strong>{documents.length}</strong><FileText /></div>
-              <div className="stat-card"><span>Categories</span><strong>{new Set(documents.map(d => d.category)).size}</strong><FolderOpen /></div>
-              <div className="stat-card"><span>Created today</span><strong>{documents.filter(d => d.date === today()).length}</strong><CalendarDays /></div>
+              <div className="stat-card"><span>Total reports</span><strong>{historyDocuments.length}</strong><FileText /></div>
+              <div className="stat-card"><span>Categories</span><strong>{new Set(historyDocuments.map(d => d.category)).size}</strong><FolderOpen /></div>
+              <div className="stat-card"><span>Created today</span><strong>{historyDocuments.filter(d => d.date === today()).length}</strong><CalendarDays /></div>
             </div>
             <div className="panel history-panel">
               <div className="history-toolbar"><div><h2>Saved reports</h2><p>{filtered.length} record{filtered.length === 1 ? '' : 's'} found</p></div>
@@ -419,7 +437,7 @@ function App() {
                   <div className="doc-icon"><FileText size={20} /></div>
                   <div className="doc-info"><strong>{doc.name}</strong><span>{doc.category} <i /> {doc.reportType === 'period' ? `${doc.dateStart} – ${doc.dateEnd}` : doc.date} {doc.reportType === 'period' ? <><i /> {doc.periodEntries?.length || 0} employees</> : doc.employees?.length ? <><i /> {doc.employees.length} people</> : null}</span></div>
                   <div className="doc-actions"><button className="secondary-button small" onClick={() => reprint(doc)}><Printer size={15} /> Reprint</button>
-                    <button className="icon-button delete-button" title="Delete report" onClick={() => remove(doc.id)}><Trash2 size={17} /></button></div>
+                    {doc.reportType !== 'employee-daily' && <button className="icon-button delete-button" title="Delete report" onClick={() => remove(doc.id)}><Trash2 size={17} /></button>}</div>
                 </div>)}
               </div> : <div className="empty-state"><div><FolderOpen size={28} /></div><strong>{query ? 'No matching reports' : 'No reports yet'}</strong><p>{query ? 'Try another search term.' : 'Your generated daily reports will appear here.'}</p>
                 {!query && <button className="primary-button" onClick={() => setPage('create')}><FilePlus2 size={16} /> Create your first report</button>}</div>}
