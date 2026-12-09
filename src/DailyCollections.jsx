@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Archive, CalendarDays, FileDown, Plus, Save, Users } from 'lucide-react';
 import {
-  createAutoBackup, getCollections, getPdfVersions, getSubmissions, saveDocument, saveEmployee,
+  createAutoBackup, getCollections, getPdfVersions, getSubmissions,
   saveCollection, saveCollectionMember, savePdfVersion, saveSubmission
 } from './services/database';
 import { createPdf, openPdf } from './services/pdfService';
-import { toRomanUrdu } from './services/urdu';
 
 const localToday = () => {
   const date = new Date();
@@ -28,7 +27,6 @@ export default function DailyCollections({ onNotice }) {
   const [reportText, setReportText] = useState('');
   const [editingMemberId, setEditingMemberId] = useState(null);
   const [busy, setBusy] = useState(false);
-  const [pdfLanguage, setPdfLanguage] = useState('urdu');
 
   const selected = collections.find(item => item.id === selectedId) || null;
 
@@ -155,7 +153,6 @@ export default function DailyCollections({ onNotice }) {
         updatedAt: now,
         createdAt: existingSubmission?.createdAt || now
       });
-      await saveEmployee(name);
       await createAutoBackup();
       await openCollection(selected.id);
       onNotice(`${name}'s report was saved. Add another person or generate the combined PDF when ready.`);
@@ -181,8 +178,7 @@ export default function DailyCollections({ onNotice }) {
           report: item.reportText
         }))
       };
-      const pdfRecord = { ...record, employees: record.employees.map(person => ({ ...person, name: pdfLanguage === 'roman' ? toRomanUrdu(person.name) : person.name, report: pdfLanguage === 'roman' ? toRomanUrdu(person.report) : person.report })) };
-      const blob = await createPdf(pdfRecord);
+      const blob = createPdf(record);
       const savedVersions = await getPdfVersions(selected.id);
       const versionNumber = Math.max(0, ...savedVersions.map(item => item.versionNumber || 0)) + 1;
       const version = {
@@ -195,7 +191,6 @@ export default function DailyCollections({ onNotice }) {
       };
 
       await savePdfVersion(version);
-      await saveDocument({ id: `daily-${selected.id}-v${versionNumber}`, name: `${selected.title || 'Daily Work Report'} — ${selected.reportDate}`, category: 'Daily HR Report', date: selected.reportDate, reportType: 'daily-collection', collectionId: selected.id, versionNumber, employees: record.employees, createdAt: version.generatedAt, blob });
       await createAutoBackup();
       await openCollection(selected.id);
       await openPdf(blob, `${selected.reportDate}-daily-work-report-v${versionNumber}.pdf`);
@@ -292,13 +287,6 @@ export default function DailyCollections({ onNotice }) {
             <div><h2>Combined daily report</h2><p>When all the reports you need are saved, generate one PDF for this day.</p></div>
             <FileDown size={20} />
           </div>
-          <label className="pdf-language-field daily-pdf-language">PDF TEXT OUTPUT
-            <select value={pdfLanguage} onChange={event => setPdfLanguage(event.target.value)}>
-              <option value="urdu">Keep original Urdu / English</option>
-              <option value="roman">Convert Urdu to Roman Urdu (approximate)</option>
-            </select>
-            <small>Original saved report text is unchanged. Roman Urdu conversion is approximate.</small>
-          </label>
           <button className="primary-button" disabled={!submissions.length || busy} onClick={generatePdf}>
             <FileDown size={16} /> Generate combined PDF
           </button>
