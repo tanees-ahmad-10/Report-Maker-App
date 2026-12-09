@@ -84,6 +84,7 @@ export default function EmployeeDirectory({ employees, onRefresh, onNotice }) {
       await saveSubmission({id:previous?.id||(collection.id+':'+member.id),collectionId:collection.id,memberId:member.id,employeeId:selectedEmployee.id,employeeNameSnapshot:selectedEmployee.name,reportText:report,submittedAt:previous?.submittedAt||now,updatedAt:now,createdAt:previous?.createdAt||now});
       await saveEmployee(selectedEmployee.name,now);
       await createAutoBackup();
+      await onRefresh?.();
       const collections=await getCollections();
       const rows=await Promise.all(collections.filter(Boolean).map(async item=>({collection:item,submissions:(await getSubmissions(item.id)).filter(Boolean)})));
       setCalendarRows(rows);
