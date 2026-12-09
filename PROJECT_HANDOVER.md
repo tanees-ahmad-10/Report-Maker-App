@@ -30,11 +30,21 @@ Last updated: 2026-12-09
 - Urdu text output and optional approximate Roman Urdu conversion.
 - On-device snapshots and JSON backup/restore.
 
-## Urdu PDF and employee language preferences\n- Urdu PDF rendering uses the bundled Noto Naskh Arabic font and jsPDF Arabic shaping. `isInputRtl` is intentionally not combined with already-shaped glyphs because it reorders the text a second time.\n- Accounts stores a per-employee `pdfLanguage` preference (`urdu` or `roman`). Weekly/monthly PDFs use that preference per employee; original saved report text is not modified. Existing employees default to Urdu.\n\n## Recent fixes
+## Urdu PDF and employee language preferences
+
+- Urdu PDF rendering uses the bundled Noto Naskh Arabic font and jsPDF Arabic shaping. `isInputRtl` is intentionally not combined with already-shaped glyphs because it reorders the text a second time.
+- Accounts stores a per-employee `pdfLanguage` preference (`urdu` or `roman`). Weekly/monthly PDFs use that preference per employee; original saved report text is not modified. Existing employees default to Urdu.
+
+## Recent fixes
 - `3ee0391ba92c40ba69df6ea6cfac846483addaa3`: null-safe employee calendar lookups and filtering of invalid rows/submissions; this fixed the reported null `id` crash path.
 - `3f7d380acd7a865f189c14c76cc8e6f09e323811`: Report History now includes individual saved submissions from Accounts/Daily collections as derived printable entries.
 - `91b08ca43dfe9075db0136ecbb9a915be07fd184`: Account calendar saves refresh the shared app data so other screens see new entries.
 - `4105445567d439cb5550d16e8ea1284414a93548`: weekly/monthly aggregation no longer discards a saved submission solely because its member link is absent from the collection's current member array; it still requires a valid name and report text.
+
+## Latest Urdu/language commits
+- `a1cacb66a0298284120c6e8166b27e7b691dca37`: remove the second RTL reorder after Arabic glyph shaping in PDF output.
+- `06a500a549493803fe2b148902d911dba4e9caa7`: add per-employee Urdu/Roman Urdu preference in Accounts.
+- `ebb479b7ba443c4f07a8364d0a35188b1d2e5535`: apply each employee's language preference to weekly/monthly PDF output.
 
 ## Verification and pending work
 - Branding update triggers Android Debug APK GitHub Actions validation. Confirm the latest feature-branch run succeeds before distributing an APK; launcher icon generation now runs in CI from `public/app-icon.svg`.
