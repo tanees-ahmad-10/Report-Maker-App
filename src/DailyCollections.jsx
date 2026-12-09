@@ -12,7 +12,10 @@ const localToday = () => {
   date.setMinutes(date.getMinutes() - date.getTimezoneOffset());
   return date.toISOString().slice(0, 10);
 };
-const uid = () => crypto.randomUUID();
+const uid = () => {
+  try { if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID(); } catch { /* older Android WebViews */ }
+  return `hr-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+};
 const cleanName = name => String(name || '').trim().replace(/\s+/g, ' ');
 const dateLabel = date => new Date(`${date}T00:00:00`).toLocaleDateString(undefined, {
   weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
