@@ -28,6 +28,7 @@ function drawLine(pdf, line, x, y, width) {
 function addWrappedText(pdf, text, x, y, width, lineHeight, bottom = 276) {
   const paragraphs = String(text || '').replace(/\r/g, '').split('\n');
   for (const paragraph of paragraphs) {
+    setContentFont(pdf, paragraph);
     const lines = paragraph ? pdf.splitTextToSize(paragraph, width) : [''];
     for (const line of lines) {
       if (y > bottom) {
@@ -129,7 +130,7 @@ export async function createPeriodPdf(document) {
   pdf.setFontSize(10);
   pdf.setTextColor(85);
   drawLine(pdf, `Period: ${document.dateStart} to ${document.dateEnd}`, margin, 18, usableWidth);
-  pdf.setFont('helvetica', 'bold');
+  setContentFont(pdf, title, true);
   pdf.setFontSize(16);
   pdf.setTextColor(25);
   const titleLines = pdf.splitTextToSize(title, usableWidth);
@@ -141,9 +142,10 @@ export async function createPeriodPdf(document) {
   y += 11;
 
   entries.forEach((person, personIndex) => {
+    setContentFont(pdf, person.name || `Person ${personIndex + 1}`, true);
     const nameLines = pdf.splitTextToSize(person.name || `Person ${personIndex + 1}`, usableWidth);
     if (y + nameLines.length * 7 + 15 > 276) { pdf.addPage(); y = 20; }
-    pdf.setFont('helvetica', 'bold');
+    setContentFont(pdf, person.name || `Person ${personIndex + 1}`, true);
     pdf.setFontSize(13);
     pdf.setTextColor(25);
     nameLines.forEach((line, lineIndex) => drawLine(pdf, line, margin, y + lineIndex * 7, usableWidth));
