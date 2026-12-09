@@ -168,7 +168,7 @@ function App() {
         const name = String(employee.name || '').trim().replace(/\s+/g, ' ');
         if (!name || !employee.report?.trim()) return;
         const key = name.toLocaleLowerCase();
-        if (!grouped.has(key)) grouped.set(key, { name, reports: [] });
+        if (!grouped.has(key)) grouped.set(key, { name, reports: [], pdfLanguage: savedEmployees.find(person => person.name.trim().toLocaleLowerCase() === key)?.pdfLanguage || 'urdu' });
         grouped.get(key).reports.push({ date: doc.date, report: employee.report.trim() });
       });
     });
@@ -180,7 +180,7 @@ function App() {
         const report = String(submission.reportText || '').trim();
         if (!name || !report) continue;
         const key = name.toLocaleLowerCase();
-        if (!grouped.has(key)) grouped.set(key, { name, reports: [] });
+        if (!grouped.has(key)) grouped.set(key, { name, reports: [], pdfLanguage: savedEmployees.find(person => person.name.trim().toLocaleLowerCase() === key)?.pdfLanguage || 'urdu' });
         const duplicate = grouped.get(key).reports.some(entry => entry.date === collection.reportDate && entry.report === report);
         if (!duplicate) grouped.get(key).reports.push({ date: collection.reportDate, report });
       }
@@ -204,7 +204,7 @@ function App() {
     if (!periodEntries.length) { setNotice('No saved employee reports were found in this date range.'); return; }
     const label = periodType === 'weekly' ? 'Weekly' : 'Monthly';
     const record = { id: crypto.randomUUID(), name: `${label} Employee Work Report`, category: `${label} HR Report`, date: periodEnd, dateStart: periodStart, dateEnd: periodEnd, reportType: 'period', periodEntries, createdAt: Date.now() };
-    const pdfRecord = { ...record, periodEntries: record.periodEntries.map(person => ({ ...person, name: pdfLanguage === 'roman' ? toRomanUrdu(person.name) : person.name, reports: person.reports.map(entry => ({ ...entry, report: pdfLanguage === 'roman' ? toRomanUrdu(entry.report) : entry.report })) })) };
+    const pdfRecord = { ...record, periodEntries: record.periodEntries.map(person => { const language = person.pdfLanguage || pdfLanguage; return { ...person, name: language === 'roman' ? toRomanUrdu(person.name) : person.name, reports: person.reports.map(entry => ({ ...entry, report: language === 'roman' ? toRomanUrdu(entry.report) : entry.report })) }; }) };
     const blob = await createPeriodPdf(pdfRecord);
     await saveDocument({ ...record, blob });
     await createAutoBackup();
