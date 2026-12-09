@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Archive, CalendarDays, FileDown, Plus, Save, Users } from 'lucide-react';
 import {
-  createAutoBackup, getCollections, getPdfVersions, getSubmissions, saveDocument, saveEmployee,
+  createAutoBackup, getCollections, getEmployees, getPdfVersions, getSubmissions, saveDocument, saveEmployee,
   saveCollection, saveCollectionMember, savePdfVersion, saveSubmission
 } from './services/database';
 import { createPdf, openPdf } from './services/pdfService';
@@ -20,6 +20,7 @@ const dateLabel = date => new Date(`${date}T00:00:00`).toLocaleDateString(undefi
 
 export default function DailyCollections({ onNotice }) {
   const [collections, setCollections] = useState([]);
+  const [directoryEmployees, setDirectoryEmployees] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
   const [submissions, setSubmissions] = useState([]);
   const [versions, setVersions] = useState([]);
@@ -33,7 +34,9 @@ export default function DailyCollections({ onNotice }) {
   const selected = collections.find(item => item.id === selectedId) || null;
 
   async function refresh() {
-    setCollections(await getCollections());
+    const [savedCollections, people] = await Promise.all([getCollections(), getEmployees()]);
+    setCollections(savedCollections);
+    setDirectoryEmployees(people.filter(person => person.active !== false));
   }
 
   async function openCollection(id) {
@@ -261,7 +264,8 @@ export default function DailyCollections({ onNotice }) {
             <Users size={20} />
           </div>
           <label htmlFor="daily-person-name">PERSON’S NAME</label>
-          <input id="daily-person-name" className="simple-report-input" value={personName} onChange={event => setPersonName(event.target.value)} placeholder="Enter person’s name" />
+          <input id="daily-person-name" list="daily-employee-directory" className="simple-report-input" value={personName} onChange={event => setPersonName(event.target.value)} placeholder="Enter person’s name" />
+          <datalist id="daily-employee-directory">{directoryEmployees.map(person => <option key={person.id} value={person.name} />)}</datalist>
           <label htmlFor="daily-person-report">WORK REPORT</label>
           <textarea id="daily-person-report" className="simple-report-textarea" value={reportText} onChange={event => setReportText(event.target.value)} placeholder="Enter the work they completed..." />
           <div className="simple-report-actions">
