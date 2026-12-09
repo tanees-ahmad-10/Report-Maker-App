@@ -35,10 +35,16 @@ jobs:
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
       - name: Install dependencies
         run: npm ci
+      - name: Install icon generation tools
+        run: sudo apt-get update && sudo apt-get install -y imagemagick
       - name: Build web app and generate Android project
         run: |
           npm run build
           npx cap add android
+          mkdir -p assets
+          convert public/app-icon.svg -background "#081a34" -alpha remove -alpha off -resize 1024x1024 assets/icon.png
+          cp assets/icon.png assets/splash.png
+          npx --yes @capacitor/assets generate --android
           npx cap sync android
       - name: Build debug APK
         working-directory: android
