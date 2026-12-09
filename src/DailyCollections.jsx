@@ -1,37 +1,47 @@
 import { useEffect, useState } from 'react';
 import { Archive, CalendarDays, FileDown, Plus, Save, Users } from 'lucide-react';
 import {
-  createAutoBackup, getCollections, getPdfVersions, getSubmissions,
+  createAutoBackup, getCollections, getEmployees, getPdfVersions, getSubmissions, saveDocument, saveEmployee,
   saveCollection, saveCollectionMember, savePdfVersion, saveSubmission
 } from './services/database';
 import { createPdf, openPdf } from './services/pdfService';
+import { toRomanUrdu } from './services/urdu';
 
 const localToday = () => {
   const date = new Date();
   date.setMinutes(date.getMinutes() - date.getTimezoneOffset());
   return date.toISOString().slice(0, 10);
 };
-const uid = () => crypto.randomUUID();
+const uid = () => {
+  try { if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID(); } catch { /* older Android WebViews */ }
+  return `hr-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+};
 const cleanName = name => String(name || '').trim().replace(/\s+/g, ' ');
 const dateLabel = date => new Date(`${date}T00:00:00`).toLocaleDateString(undefined, {
   weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
 });
 
-export default function DailyCollections({ onNotice }) {
+export default function DailyCollections({ onNotice, onRefreshDirectory }) {
   const [collections, setCollections] = useState([]);
+  const [directoryEmployees, setDirectoryEmployees] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
   const [submissions, setSubmissions] = useState([]);
   const [versions, setVersions] = useState([]);
   const [reportDate, setReportDate] = useState(localToday());
   const [personName, setPersonName] = useState('');
+  const [personMode, setPersonMode] = useState('account');
+  const [selectedEmployeeId, setSelectedEmployeeId] = useState('');
   const [reportText, setReportText] = useState('');
   const [editingMemberId, setEditingMemberId] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [pdfLanguage, setPdfLanguage] = useState('urdu');
 
   const selected = collections.find(item => item.id === selectedId) || null;
 
   async function refresh() {
-    setCollections(await getCollections());
+    const [savedCollections, people] = await Promise.all([getCollections(), getEmployees()]);
+    setCollections(savedCollections);
+    setDirectoryEmployees(people.filter(person => person.active !== false));
   }
 
   async function openCollection(id) {
@@ -44,6 +54,8 @@ export default function DailyCollections({ onNotice }) {
     setSelectedId(id);
     setEditingMemberId(null);
     setPersonName('');
+    setSelectedEmployeeId('');
+    setPersonMode('account');
     setReportText('');
   }
 
@@ -64,17 +76,21 @@ export default function DailyCollections({ onNotice }) {
     }
 
     const now = Date.now();
+    const activePeople = (await getEmployees()).filter(person => person.active !== false);
+    setDirectoryEmployees(activePeople);
+    const expectedMembers = activePeople.map(person => ({ id: uid(), collectionId: null, employeeId: person.id, employeeNameSnapshot: person.name, status: 'pending', addedAt: now }));
     const collection = {
       id: uid(),
       title: 'Daily Work Report',
       reportDate,
       status: 'in_progress',
-      members: [],
+      members: expectedMembers,
       createdAt: now,
       updatedAt: now,
       currentVersion: 0
     };
 
+    collection.members = collection.members.map(member => ({ ...member, collectionId: collection.id }));
     try {
       await saveCollection(collection);
       await createAutoBackup();
@@ -88,18 +104,23 @@ export default function DailyCollections({ onNotice }) {
   function editReport(submission) {
     setEditingMemberId(submission.memberId);
     setPersonName(submission.employeeNameSnapshot || '');
+    setSelectedEmployeeId(submission.employeeId || '');
+    setPersonMode('manual');
     setReportText(submission.reportText || '');
   }
 
   function cancelEdit() {
     setEditingMemberId(null);
     setPersonName('');
+    setSelectedEmployeeId('');
+    setPersonMode('account');
     setReportText('');
   }
 
   async function saveReport() {
     if (!selected) return;
-    const name = cleanName(personName);
+    const selectedPerson = directoryEmployees.find(person => person.id === selectedEmployeeId);
+    const name = cleanName(personMode === 'account' ? selectedPerson?.name : personName);
     const report = reportText.trim();
     if (!name || !report) {
       onNotice('Enter both the person’s name and their report.');
@@ -126,7 +147,7 @@ export default function DailyCollections({ onNotice }) {
       const member = existingMember || reusableMember || {
         id: uid(),
         collectionId: selected.id,
-        employeeId: `daily-${uid()}`,
+        employeeId: selectedPerson?.id || directoryEmployees.find(person => person.name.toLocaleLowerCase() === name.toLocaleLowerCase())?.id || `daily-${uid()}`,
         employeeNameSnapshot: name,
         status: 'pending',
         addedAt: Date.now()
@@ -153,6 +174,9 @@ export default function DailyCollections({ onNotice }) {
         updatedAt: now,
         createdAt: existingSubmission?.createdAt || now
       });
+      await saveEmployee(name);
+      await onRefreshDirectory?.();
+      await refresh();
       await createAutoBackup();
       await openCollection(selected.id);
       onNotice(`${name}'s report was saved. Add another person or generate the combined PDF when ready.`);
@@ -178,7 +202,8 @@ export default function DailyCollections({ onNotice }) {
           report: item.reportText
         }))
       };
-      const blob = createPdf(record);
+      const pdfRecord = { ...record, employees: record.employees.map(person => ({ ...person, name: pdfLanguage === 'roman' ? toRomanUrdu(person.name) : person.name, report: pdfLanguage === 'roman' ? toRomanUrdu(person.report) : person.report })) };
+      const blob = await createPdf(pdfRecord);
       const savedVersions = await getPdfVersions(selected.id);
       const versionNumber = Math.max(0, ...savedVersions.map(item => item.versionNumber || 0)) + 1;
       const version = {
@@ -191,6 +216,7 @@ export default function DailyCollections({ onNotice }) {
       };
 
       await savePdfVersion(version);
+      await saveDocument({ id: `daily-${selected.id}-v${versionNumber}`, name: `${selected.title || 'Daily Work Report'} — ${selected.reportDate}`, category: 'Daily HR Report', date: selected.reportDate, reportType: 'daily-collection', collectionId: selected.id, versionNumber, employees: record.employees, createdAt: version.generatedAt, blob });
       await createAutoBackup();
       await openCollection(selected.id);
       await openPdf(blob, `${selected.reportDate}-daily-work-report-v${versionNumber}.pdf`);
@@ -255,8 +281,19 @@ export default function DailyCollections({ onNotice }) {
               <p>Save each report as it arrives. Nothing is generated until you press the button below.</p></div>
             <Users size={20} />
           </div>
-          <label htmlFor="daily-person-name">PERSON’S NAME</label>
-          <input id="daily-person-name" className="simple-report-input" value={personName} onChange={event => setPersonName(event.target.value)} placeholder="Enter person’s name" />
+          <label htmlFor="daily-person-mode">EMPLOYEE</label>
+          <select id="daily-person-mode" className="simple-report-input" value={personMode === 'manual' ? '__manual__' : selectedEmployeeId} onChange={event => {
+            if (event.target.value === '__manual__') { setPersonMode('manual'); setSelectedEmployeeId(''); setPersonName(''); }
+            else { setPersonMode('account'); setSelectedEmployeeId(event.target.value); setPersonName(''); }
+          }}>
+            <option value="">Select an employee account…</option>
+            {directoryEmployees.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}
+            <option value="__manual__">＋ Enter a name manually</option>
+          </select>
+          {personMode === 'manual' && <>
+            <label htmlFor="daily-person-name">ENTER NAME</label>
+            <input id="daily-person-name" className="simple-report-input" value={personName} onChange={event => setPersonName(event.target.value)} placeholder="Enter employee name" />
+          </>}
           <label htmlFor="daily-person-report">WORK REPORT</label>
           <textarea id="daily-person-report" className="simple-report-textarea" value={reportText} onChange={event => setReportText(event.target.value)} placeholder="Enter the work they completed..." />
           <div className="simple-report-actions">
@@ -267,19 +304,26 @@ export default function DailyCollections({ onNotice }) {
 
         <section className="panel simple-day-history">
           <div className="panel-heading">
-            <div><h2>Reports saved for this day</h2><p>You can edit a saved report before or after creating the PDF.</p></div>
-            <span className="step">{submissions.length}</span>
+            <div><h2>Employee status for this day</h2><p>Green = report received · Gray = pending · Red = no report recorded.</p></div>
+            <span className="step">{submissions.length}/{(selected.members || []).filter(member => member.status !== 'removed').length}</span>
           </div>
-          {submissions.length ? <div className="collection-member-list">
-            {submissions.map(submission => <article className="collection-member-card" key={submission.memberId}>
-              <div className="collection-member-heading">
-                <strong>{submission.employeeNameSnapshot}</strong>
-                <button className="text-action" onClick={() => editReport(submission)}>Edit</button>
-              </div>
-              <p className="saved-report-preview">{submission.reportText}</p>
-              <span className="submission-time">Saved {new Date(submission.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
-            </article>)}
-          </div> : <div className="collection-empty">No reports saved yet. Add the first person above.</div>}
+          <div className="collection-member-list">
+            {(selected.members || []).filter(member => member.status !== 'removed').map(member => {
+              const submission = submissions.find(item => item.memberId === member.id);
+              const status = submission ? 'received' : member.status === 'pending' ? 'pending' : 'missing';
+              return <article className={`collection-member-card daily-status-card status-${status}`} key={member.id}>
+                <div className="collection-member-heading">
+                  <strong>{member.employeeNameSnapshot}</strong>
+                  <span className={`calendar-status-pill ${status}`}>{status === 'received' ? 'Report received' : status === 'pending' ? 'Pending' : 'Not received'}</span>
+                  {submission && <button className="text-action" onClick={() => editReport(submission)}>Edit</button>}
+                </div>
+                {submission ? <><p className="saved-report-preview">{submission.reportText}</p><span className="submission-time">Saved {new Date(submission.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span></> : <p className="saved-report-preview">{status === 'pending' ? 'Waiting for this employee’s report.' : 'No report was recorded for this employee on this date.'}</p>}
+              </article>;
+            })}
+            {!(selected.members || []).filter(member => member.status !== 'removed').length && <div className="collection-empty">No employees were scheduled for this day. Add a report using an account or a manual name.</div>}
+            {submissions.filter(submission => !(selected.members || []).some(member => member.id === submission.memberId)).map(submission => <article className="collection-member-card status-received" key={submission.memberId}><div className="collection-member-heading"><strong>{submission.employeeNameSnapshot}</strong><span className="calendar-status-pill received">Report received</span><button className="text-action" onClick={() => editReport(submission)}>Edit</button></div><p className="saved-report-preview">{submission.reportText}</p></article>)}
+            {directoryEmployees.filter(person => !(selected.members || []).some(member => member.status !== 'removed' && (member.employeeId === person.id || cleanName(member.employeeNameSnapshot).toLocaleLowerCase() === person.name.toLocaleLowerCase())) && !submissions.some(item => item.employeeId === person.id || cleanName(item.employeeNameSnapshot).toLocaleLowerCase() === person.name.toLocaleLowerCase())).map(person => <article className="collection-member-card status-missing" key={`missing-${person.id}`}><div className="collection-member-heading"><strong>{person.name}</strong><span className="calendar-status-pill missing">Not received</span></div><p className="saved-report-preview">No report was recorded for this employee on this date.</p></article>)}
+          </div>
         </section>
 
         <section className="panel simple-day-history">
@@ -287,6 +331,13 @@ export default function DailyCollections({ onNotice }) {
             <div><h2>Combined daily report</h2><p>When all the reports you need are saved, generate one PDF for this day.</p></div>
             <FileDown size={20} />
           </div>
+          <label className="pdf-language-field daily-pdf-language">PDF TEXT OUTPUT
+            <select value={pdfLanguage} onChange={event => setPdfLanguage(event.target.value)}>
+              <option value="urdu">Keep original Urdu / English</option>
+              <option value="roman">Convert Urdu to Roman Urdu (approximate)</option>
+            </select>
+            <small>Original saved report text is unchanged. Roman Urdu conversion is approximate.</small>
+          </label>
           <button className="primary-button" disabled={!submissions.length || busy} onClick={generatePdf}>
             <FileDown size={16} /> Generate combined PDF
           </button>

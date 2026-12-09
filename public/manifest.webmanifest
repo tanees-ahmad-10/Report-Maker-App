@@ -1,12 +1,12 @@
 {
-  "name": "HR Daily Report Manager",
-  "short_name": "HR Reports",
-  "description": "Offline HR daily, weekly and monthly report manager",
+  "name": "Inspectors Report",
+  "short_name": "Inspectors",
+  "description": "Professional daily, weekly and monthly inspection reporting.",
   "start_url": ".",
   "scope": ".",
   "display": "standalone",
-  "background_color": "#f5f7fb",
-  "theme_color": "#101827",
+  "background_color": "#081a34",
+  "theme_color": "#0b2a50",
   "icons": [
     { "src": "/app-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
   ]

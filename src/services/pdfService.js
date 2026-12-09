@@ -1,26 +1,55 @@
 import { jsPDF } from 'jspdf';
+const notoNaskhArabicUrl = `${import.meta.env.BASE_URL}fonts/NotoNaskhArabic.ttf`;
+
+let arabicFontBase64Promise;
+const hasArabic = value => /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]/.test(String(value || ''));
+async function addArabicFont(pdf) {
+  if (!arabicFontBase64Promise) arabicFontBase64Promise = fetch(notoNaskhArabicUrl).then(response => {
+    if (!response.ok) throw new Error('Could not load the bundled Urdu PDF font.');
+    return response.arrayBuffer();
+  }).then(buffer => {
+    const bytes = new Uint8Array(buffer); let binary = '';
+    for (let offset = 0; offset < bytes.length; offset += 0x8000) binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+    return btoa(binary);
+  });
+  pdf.addFileToVFS('NotoNaskhArabic.ttf', await arabicFontBase64Promise);
+  pdf.addFont('NotoNaskhArabic.ttf', 'NotoNaskhArabic', 'normal');
+}
+function setContentFont(pdf, value, bold = false) {
+  pdf.setFont(hasArabic(value) ? 'NotoNaskhArabic' : 'helvetica', hasArabic(value) ? 'normal' : (bold ? 'bold' : 'normal'));
+}
+function drawLine(pdf, line, x, y, width) {
+  if (hasArabic(line)) {
+    const shaped = typeof pdf.processArabic === 'function' ? pdf.processArabic(line) : line;
+    // processArabic already converts logical Urdu into joined visual glyph order. Do not
+    // ask jsPDF to reorder it a second time (isInputRtl caused the reversed output).
+    pdf.text(shaped, x + width, y, { align: 'right' });
+  } else pdf.text(line, x, y);
+}
 
 function addWrappedText(pdf, text, x, y, width, lineHeight, bottom = 276) {
   const paragraphs = String(text || '').replace(/\r/g, '').split('\n');
   for (const paragraph of paragraphs) {
+    setContentFont(pdf, paragraph);
     const lines = paragraph ? pdf.splitTextToSize(paragraph, width) : [''];
     for (const line of lines) {
       if (y > bottom) {
         pdf.addPage();
         y = 20;
       }
-      if (line) pdf.text(line, x, y);
+      if (line) drawLine(pdf, line, x, y, width);
       y += lineHeight;
     }
   }
   return y;
 }
 
-export function createPdf(document) {
+export async function createPdf(document) {
   const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const pageWidth = 210;
   const margin = 20;
   const usableWidth = pageWidth - margin * 2;
+  await addArabicFont(pdf);
   const date = document.date || new Date().toISOString().slice(0, 10);
   const title = document.name || 'Daily Work Report';
   const employees = document.employees?.length
@@ -30,16 +59,16 @@ export function createPdf(document) {
   pdf.setProperties({ title, subject: `${title} - ${date}`, creator: 'HR Daily Report Manager' });
 
   // Header appears on the first page; subsequent pages retain the same margins and page numbering.
-  pdf.setFont('helvetica', 'normal');
+  setContentFont(pdf, `Date: ${date}`);
   pdf.setFontSize(10);
   pdf.setTextColor(85);
-  pdf.text(`Date: ${date}`, margin, 18);
+  drawLine(pdf, `Date: ${date}`, margin, 18, usableWidth);
 
-  pdf.setFont('helvetica', 'bold');
+  setContentFont(pdf, title, true);
   pdf.setFontSize(16);
   pdf.setTextColor(25);
   const titleLines = pdf.splitTextToSize(title, usableWidth);
-  pdf.text(titleLines, margin, 29);
+  titleLines.forEach((line, index) => drawLine(pdf, line, margin, 29 + index * 7, usableWidth));
 
   let y = 29 + titleLines.length * 7 + 5;
   pdf.setDrawColor(125);
@@ -48,7 +77,7 @@ export function createPdf(document) {
   y += 12;
 
   employees.forEach((employee, index) => {
-    pdf.setFont('helvetica', 'bold');
+    setContentFont(pdf, employee.name || `Person ${index + 1}`, true);
     pdf.setFontSize(13);
     pdf.setTextColor(25);
     const nameLines = pdf.splitTextToSize(employee.name || `Person ${index + 1}`, usableWidth);
@@ -56,10 +85,10 @@ export function createPdf(document) {
       pdf.addPage();
       y = 20;
     }
-    pdf.text(nameLines, margin, y);
+    nameLines.forEach((line, lineIndex) => drawLine(pdf, line, margin, y + lineIndex * 7, usableWidth));
     y += nameLines.length * 7 + 2;
 
-    pdf.setFont('helvetica', 'normal');
+    setContentFont(pdf, employee.report || '');
     pdf.setFontSize(11);
     pdf.setTextColor(40);
     y = addWrappedText(pdf, employee.report || '', margin, y, usableWidth, 6, 276);
@@ -89,11 +118,12 @@ export function createPdf(document) {
 }
 
 
-export function createPeriodPdf(document) {
+export async function createPeriodPdf(document) {
   const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const pageWidth = 210;
   const margin = 20;
   const usableWidth = pageWidth - margin * 2;
+  await addArabicFont(pdf);
   const title = document.name || 'Employee Period Report';
   const entries = document.periodEntries || [];
   pdf.setProperties({ title, subject: `${title} - ${document.dateStart} to ${document.dateEnd}`, creator: 'HR Daily Report Manager' });
@@ -101,12 +131,12 @@ export function createPeriodPdf(document) {
   pdf.setFont('helvetica', 'normal');
   pdf.setFontSize(10);
   pdf.setTextColor(85);
-  pdf.text(`Period: ${document.dateStart} to ${document.dateEnd}`, margin, 18);
-  pdf.setFont('helvetica', 'bold');
+  drawLine(pdf, `Period: ${document.dateStart} to ${document.dateEnd}`, margin, 18, usableWidth);
+  setContentFont(pdf, title, true);
   pdf.setFontSize(16);
   pdf.setTextColor(25);
   const titleLines = pdf.splitTextToSize(title, usableWidth);
-  pdf.text(titleLines, margin, 29);
+  titleLines.forEach((line, index) => drawLine(pdf, line, margin, 29 + index * 7, usableWidth));
   let y = 29 + titleLines.length * 7 + 5;
   pdf.setDrawColor(125);
   pdf.setLineWidth(0.35);
@@ -114,12 +144,13 @@ export function createPeriodPdf(document) {
   y += 11;
 
   entries.forEach((person, personIndex) => {
+    setContentFont(pdf, person.name || `Person ${personIndex + 1}`, true);
     const nameLines = pdf.splitTextToSize(person.name || `Person ${personIndex + 1}`, usableWidth);
     if (y + nameLines.length * 7 + 15 > 276) { pdf.addPage(); y = 20; }
-    pdf.setFont('helvetica', 'bold');
+    setContentFont(pdf, person.name || `Person ${personIndex + 1}`, true);
     pdf.setFontSize(13);
     pdf.setTextColor(25);
-    pdf.text(nameLines, margin, y);
+    nameLines.forEach((line, lineIndex) => drawLine(pdf, line, margin, y + lineIndex * 7, usableWidth));
     y += nameLines.length * 7 + 3;
 
     (person.reports || []).forEach((entry, entryIndex) => {
@@ -127,7 +158,7 @@ export function createPeriodPdf(document) {
       pdf.setFontSize(10);
       pdf.setTextColor(75);
       if (y > 272) { pdf.addPage(); y = 20; }
-      pdf.text(`Date: ${entry.date || 'Undated'}`, margin, y);
+      drawLine(pdf, `Date: ${entry.date || 'Undated'}`, margin, y, usableWidth);
       y += 5;
       pdf.setFont('helvetica', 'normal');
       pdf.setFontSize(10.5);

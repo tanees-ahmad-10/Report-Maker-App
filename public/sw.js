@@ -1,5 +1,5 @@
-const CACHE_NAME = 'hr-daily-report-manager-v5';
-const APP_SHELL = ['./', './index.html', './manifest.webmanifest', './app-icon.svg'];
+const CACHE_NAME = 'hr-daily-report-manager-v6';
+const APP_SHELL = ['./', './index.html', './manifest.webmanifest', './app-icon.svg', './fonts/NotoNaskhArabic.ttf'];
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE_NAME);

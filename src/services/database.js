@@ -305,3 +305,25 @@ export async function restoreBackupPayload(payload) {
   });
   await createAutoBackup();
 }
+
+export async function saveEmployeeRecord(person, previousId = null) {
+  const cleanName = String(person?.name || '').trim().replace(/\s+/g, ' ');
+  if (!cleanName) throw new Error('Employee name is required.');
+  const id = cleanName.toLocaleLowerCase();
+  const db = await openDatabase();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(EMPLOYEE_STORE, 'readwrite');
+    const store = tx.objectStore(EMPLOYEE_STORE);
+    if (previousId && previousId !== id) store.delete(previousId);
+    const request = store.get(id);
+    let saved;
+    request.onsuccess = () => {
+      const existing = request.result;
+      saved = { ...existing, ...person, id, name: cleanName, active: person.active !== false,
+        lastUsedAt: Math.max(existing?.lastUsedAt || 0, person.lastUsedAt || 0) };
+      store.put(saved);
+    };
+    tx.oncomplete = () => resolve(saved);
+    tx.onerror = () => reject(tx.error || new Error('Could not save employee.'));
+  });
+}

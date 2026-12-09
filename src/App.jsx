@@ -1,27 +1,35 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   Archive, CalendarDays, FilePlus2, FileText, FolderOpen, Printer,
-  Search, Trash2, Menu, X, CheckCircle2, FileDown, Plus, UserRound, Minus, Download, Upload, ShieldCheck, RefreshCw, Users
+  Search, Trash2, CheckCircle2, FileDown, Plus, UserRound, Minus, Download, Upload, ShieldCheck, RefreshCw, Users, Home, MoreHorizontal
 } from 'lucide-react';
 import { getDocuments, saveDocument, deleteDocument, getEmployees, saveEmployee, createAutoBackup, getBackupSnapshots, buildBackupPayload, restoreBackupPayload, getCollections, getSubmissions } from './services/database';
+import EmployeeDirectory from './EmployeeDirectory';
+import { toRomanUrdu } from './services/urdu';
 import { createPdf, createPeriodPdf, openPdf } from './services/pdfService';
 import DailyCollections from './DailyCollections';
 
 const today = () => new Date().toISOString().slice(0, 10);
 const categories = ['Daily HR Report', 'General', 'Office', 'Operations', 'Sales', 'Other'];
-const blankEmployee = () => ({ id: crypto.randomUUID(), name: '', report: '' });
+const makeId = () => {
+  try { if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID(); } catch { /* older Android WebViews */ }
+  return `hr-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+};
+const blankEmployee = () => ({ id: makeId(), name: '', report: '' });
 
 function App() {
   const [page, setPage] = useState('collections');
   const [periodType, setPeriodType] = useState('weekly');
   const [periodStart, setPeriodStart] = useState(() => { const d = new Date(); d.setDate(d.getDate() - 6); return d.toISOString().slice(0, 10); });
   const [periodEnd, setPeriodEnd] = useState(today());
-  const [mobileMenu, setMobileMenu] = useState(false);
+  const [moreMenu, setMoreMenu] = useState(false);
+  const [pdfLanguage, setPdfLanguage] = useState('urdu');
   const [docTitle, setDocTitle] = useState('Daily Work Report');
   const [category, setCategory] = useState('Daily HR Report');
   const [date, setDate] = useState(today());
   const [employees, setEmployees] = useState([blankEmployee()]);
   const [documents, setDocuments] = useState([]);
+  const [accountDailyReports, setAccountDailyReports] = useState([]);
   const [periodEntries, setPeriodEntries] = useState([]);
   const [savedEmployees, setSavedEmployees] = useState([]);
   const [activeEmployeeId, setActiveEmployeeId] = useState(null);
@@ -46,6 +54,30 @@ function App() {
         }
       }));
       if (legacyNames.size) await Promise.all([...legacyNames.values()].map(person => saveEmployee(person.name, person.lastUsedAt)));
+      // Migrate names from earlier Daily Reports submissions into the permanent directory.
+      const collections = await getCollections();
+      const historyEntries = [];
+      for (const collection of collections.filter(Boolean)) {
+        const submissions = (await getSubmissions(collection.id)).filter(Boolean);
+        for (const submission of submissions) {
+          const employeeName = String(submission.employeeNameSnapshot || '').trim().replace(/\\s+/g, ' ');
+          const reportText = String(submission.reportText || '').trim();
+          if (employeeName && reportText) historyEntries.push({
+            id: `account-daily-${collection.id}-${submission.id}`,
+            name: `${employeeName} — Daily Report`, category: 'Daily HR Report', date: collection.reportDate,
+            reportType: 'employee-daily', collectionId: collection.id, memberId: submission.memberId,
+            employees: [{ name: employeeName, report: reportText }],
+            createdAt: submission.updatedAt || submission.createdAt || collection.updatedAt || collection.createdAt || 0
+          });
+          const cleanName = String(submission.employeeNameSnapshot || '').trim().replace(/\\s+/g, ' ');
+          const id = cleanName.toLocaleLowerCase();
+          if (cleanName && !knownNames.has(id)) {
+            await saveEmployee(cleanName, submission.updatedAt || submission.createdAt || Date.now());
+            knownNames.add(id);
+          }
+        }
+      }
+      setAccountDailyReports(historyEntries.sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.createdAt - a.createdAt));
       setSavedEmployees(await getEmployees());
     }
     catch { setNotice('Could not access local document storage. Try a modern browser.'); }
@@ -62,16 +94,22 @@ function App() {
     try { setBackups(await getBackupSnapshots()); } catch { /* shown in backup page if storage is unavailable */ }
   }
 
+  const historyDocuments = useMemo(() => {
+    const generated = new Set(documents.map(doc => `${doc.collectionId || ''}:${(doc.employees || []).map(person => `${String(person.name || '').trim().toLowerCase()}|${String(person.report || '').trim()}`).join('||')}`));
+    const accountEntries = accountDailyReports.filter(entry => !generated.has(`${entry.collectionId || ''}:${(entry.employees || []).map(person => `${String(person.name || '').trim().toLowerCase()}|${String(person.report || '').trim()}`).join('||')}`));
+    return [...documents, ...accountEntries].sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || 0) - (a.createdAt || 0));
+  }, [documents, accountDailyReports]);
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return documents;
-    return documents.filter(d => {
+    if (!q) return historyDocuments;
+    return historyDocuments.filter(d => {
       const employeeText = (d.employees || []).map(e => `${e.name} ${e.report}`).join(' ');
       const periodText = (d.periodEntries || []).map(person => `${person.name} ${(person.reports || []).map(entry => entry.report).join(' ')}`).join(' ');
       return [d.name, d.category, d.date, d.dateStart, d.dateEnd, d.content, employeeText, periodText]
         .some(v => String(v || '').toLowerCase().includes(q));
     });
-  }, [documents, query]);
+  }, [historyDocuments, query]);
 
   function updateEmployee(id, field, value) {
     setEmployees(current => current.map(e => e.id === id ? { ...e, [field]: value } : e));
@@ -104,7 +142,8 @@ function App() {
       employees: validEmployees.map(({ name, report }) => ({ name: name.trim(), report: report.trim() })),
       createdAt: Date.now()
     };
-    const blob = createPdf(record);
+    const pdfRecord = { ...record, employees: record.employees.map(person => ({ ...person, name: pdfLanguage === 'roman' ? toRomanUrdu(person.name) : person.name, report: pdfLanguage === 'roman' ? toRomanUrdu(person.report) : person.report })) };
+    const blob = await createPdf(pdfRecord);
     if (save) {
       await saveDocument({ ...record, blob });
       await Promise.all(validEmployees.map(e => saveEmployee(e.name)));
@@ -116,34 +155,32 @@ function App() {
     openPdf(blob, `${record.name.replace(/[^a-z0-9-_ ]/gi, '').trim() || 'daily-report'}.pdf`);
   }
 
-  function reprint(doc) {
-    if (doc.blob) openPdf(doc.blob, `${doc.name || 'daily-report'}.pdf`);
-    else if (doc.reportType === 'period') openPdf(createPeriodPdf(doc), `${doc.name || 'period-report'}.pdf`);
-    else openPdf(createPdf(doc), `${doc.name || 'daily-report'}.pdf`);
+  async function reprint(doc) {
+    if (doc.blob) await openPdf(doc.blob, `${doc.name || 'daily-report'}.pdf`);
+    else if (doc.reportType === 'period') await openPdf(await createPeriodPdf(doc), `${doc.name || 'period-report'}.pdf`);
+    else await openPdf(await createPdf(doc), `${doc.name || 'daily-report'}.pdf`);
   }
 
   async function buildPeriodEntries() {
     const grouped = new Map();
-    documents.filter(doc => doc.date >= periodStart && doc.date <= periodEnd).forEach(doc => {
+    documents.filter(doc => doc.reportType !== 'daily-collection' && doc.date >= periodStart && doc.date <= periodEnd).forEach(doc => {
       (doc.employees || []).forEach(employee => {
         const name = String(employee.name || '').trim().replace(/\s+/g, ' ');
         if (!name || !employee.report?.trim()) return;
         const key = name.toLocaleLowerCase();
-        if (!grouped.has(key)) grouped.set(key, { name, reports: [] });
+        if (!grouped.has(key)) grouped.set(key, { name, reports: [], pdfLanguage: savedEmployees.find(person => person.name.trim().toLocaleLowerCase() === key)?.pdfLanguage || 'urdu' });
         grouped.get(key).reports.push({ date: doc.date, report: employee.report.trim() });
       });
     });
     const collections = await getCollections();
     for (const collection of collections.filter(item => item.reportDate >= periodStart && item.reportDate <= periodEnd)) {
-      const memberIds = new Set((collection.members || []).map(member => member.id));
-      const submissions = await getSubmissions(collection.id);
+      const submissions = (await getSubmissions(collection.id)).filter(Boolean);
       for (const submission of submissions) {
-        if (!memberIds.has(submission.memberId)) continue;
         const name = String(submission.employeeNameSnapshot || '').trim();
         const report = String(submission.reportText || '').trim();
         if (!name || !report) continue;
         const key = name.toLocaleLowerCase();
-        if (!grouped.has(key)) grouped.set(key, { name, reports: [] });
+        if (!grouped.has(key)) grouped.set(key, { name, reports: [], pdfLanguage: savedEmployees.find(person => person.name.trim().toLocaleLowerCase() === key)?.pdfLanguage || 'urdu' });
         const duplicate = grouped.get(key).reports.some(entry => entry.date === collection.reportDate && entry.report === report);
         if (!duplicate) grouped.get(key).reports.push({ date: collection.reportDate, report });
       }
@@ -167,7 +204,8 @@ function App() {
     if (!periodEntries.length) { setNotice('No saved employee reports were found in this date range.'); return; }
     const label = periodType === 'weekly' ? 'Weekly' : 'Monthly';
     const record = { id: crypto.randomUUID(), name: `${label} Employee Work Report`, category: `${label} HR Report`, date: periodEnd, dateStart: periodStart, dateEnd: periodEnd, reportType: 'period', periodEntries, createdAt: Date.now() };
-    const blob = createPeriodPdf(record);
+    const pdfRecord = { ...record, periodEntries: record.periodEntries.map(person => { const language = person.pdfLanguage || pdfLanguage; return { ...person, name: language === 'roman' ? toRomanUrdu(person.name) : person.name, reports: person.reports.map(entry => ({ ...entry, report: language === 'roman' ? toRomanUrdu(entry.report) : entry.report })) }; }) };
+    const blob = await createPeriodPdf(pdfRecord);
     await saveDocument({ ...record, blob });
     await createAutoBackup();
     await refresh();
@@ -253,45 +291,16 @@ function App() {
     finally { setBackupBusy(false); }
   }
 
-  const nav = [
-    { id: 'collections', label: 'Daily Reports', icon: Users },
-    { id: 'create', label: 'Create PDF Now', icon: FilePlus2 },
-    { id: 'period', label: 'Weekly / Monthly', icon: CalendarDays },
-    { id: 'history', label: 'Report History', icon: Archive },
-    { id: 'backups', label: 'Backup & Restore', icon: ShieldCheck }
-  ];
-
   return (
     <div className="app-shell">
-      <aside className={`sidebar ${mobileMenu ? 'sidebar-open' : ''}`}>
-        <div className="brand">
-          <div className="brand-mark"><FileDown size={22} /></div>
-          <div><strong>HR Daily Reports</strong><span>Offline report manager</span></div>
-          <button className="icon-button close-menu" onClick={() => setMobileMenu(false)}><X /></button>
-        </div>
-        <div className="nav-label">WORKSPACE</div>
-        {nav.map(item => {
-          const Icon = item.icon;
-          return <button key={item.id} className={`nav-item ${page === item.id ? 'active' : ''}`}
-            onClick={() => { setPage(item.id); setMobileMenu(false); }}>
-            <Icon size={18} /> {item.label}
-          </button>;
-        })}
-        <div className="sidebar-bottom">
-          <div className="offline-note"><span className="online-dot" /> Local storage active</div>
-          <p>Reports are saved on this device.</p>
-        </div>
-      </aside>
-      {mobileMenu && <div className="scrim" onClick={() => setMobileMenu(false)} />}
       <main className="main-area">
         <header className="topbar">
-          <button className="icon-button menu-button" onClick={() => setMobileMenu(true)}><Menu /></button>
-          <div className="breadcrumb">HR Workspace <span>/</span> {page === 'collections' ? 'Daily Reports' : page === 'create' ? 'Create PDF Now' : page === 'period' ? 'Weekly / Monthly Reports' : page === 'history' ? 'Report History' : 'Backup & Restore'}</div>
+          <div className="breadcrumb">Inspectors Report <span>/</span> {page === 'collections' ? 'Daily Reports' : page === 'accounts' ? 'Accounts' : page === 'create' ? 'Create PDF Now' : page === 'period' ? 'Weekly / Monthly Reports' : page === 'history' ? 'Report History' : 'Backup & Restore'}</div>
           <div className="top-date"><CalendarDays size={15} /> {new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}</div>
         </header>
         <div className="content">
           {notice && <div className="notice"><CheckCircle2 size={17} /> {notice}<button onClick={() => setNotice('')}>×</button></div>}
-          {page === 'collections' ? <DailyCollections onNotice={setNotice} /> : page === 'create' ? <>
+          {page === 'collections' ? <DailyCollections onNotice={setNotice} onRefreshDirectory={refresh} /> : page === 'accounts' ? <EmployeeDirectory employees={savedEmployees} onRefresh={refresh} onNotice={setNotice} /> : page === 'create' ? <>
             <div className="page-heading">
               <div><div className="eyebrow">QUICK REPORT</div><h1>Create a report PDF now</h1>
                 <p>Enter everyone’s updates and generate a PDF right away. To save reports one at a time, use Daily Reports.</p></div>
@@ -311,6 +320,13 @@ function App() {
                   <div className="field"><label>REPORT DATE</label>
                     <input type="date" value={date} onChange={e => setDate(e.target.value)} />
                   </div>
+                </div>
+                <div className="pdf-language-field"><label>PDF TEXT OUTPUT</label>
+                  <select value={pdfLanguage} onChange={e => setPdfLanguage(e.target.value)}>
+                    <option value="urdu">Keep original Urdu / English</option>
+                    <option value="roman">Convert Urdu to Roman Urdu (approximate)</option>
+                  </select>
+                  <small>Original saved text is never changed. Roman Urdu conversion is approximate.</small>
                 </div>
 
                 <div className="employee-section-heading">
@@ -406,9 +422,9 @@ function App() {
               <div className="heading-icon"><Archive size={25} /></div>
             </div>
             <div className="stats-row">
-              <div className="stat-card"><span>Total reports</span><strong>{documents.length}</strong><FileText /></div>
-              <div className="stat-card"><span>Categories</span><strong>{new Set(documents.map(d => d.category)).size}</strong><FolderOpen /></div>
-              <div className="stat-card"><span>Created today</span><strong>{documents.filter(d => d.date === today()).length}</strong><CalendarDays /></div>
+              <div className="stat-card"><span>Total reports</span><strong>{historyDocuments.length}</strong><FileText /></div>
+              <div className="stat-card"><span>Categories</span><strong>{new Set(historyDocuments.map(d => d.category)).size}</strong><FolderOpen /></div>
+              <div className="stat-card"><span>Created today</span><strong>{historyDocuments.filter(d => d.date === today()).length}</strong><CalendarDays /></div>
             </div>
             <div className="panel history-panel">
               <div className="history-toolbar"><div><h2>Saved reports</h2><p>{filtered.length} record{filtered.length === 1 ? '' : 's'} found</p></div>
@@ -419,15 +435,26 @@ function App() {
                   <div className="doc-icon"><FileText size={20} /></div>
                   <div className="doc-info"><strong>{doc.name}</strong><span>{doc.category} <i /> {doc.reportType === 'period' ? `${doc.dateStart} – ${doc.dateEnd}` : doc.date} {doc.reportType === 'period' ? <><i /> {doc.periodEntries?.length || 0} employees</> : doc.employees?.length ? <><i /> {doc.employees.length} people</> : null}</span></div>
                   <div className="doc-actions"><button className="secondary-button small" onClick={() => reprint(doc)}><Printer size={15} /> Reprint</button>
-                    <button className="icon-button delete-button" title="Delete report" onClick={() => remove(doc.id)}><Trash2 size={17} /></button></div>
+                    {doc.reportType !== 'employee-daily' && <button className="icon-button delete-button" title="Delete report" onClick={() => remove(doc.id)}><Trash2 size={17} /></button>}</div>
                 </div>)}
               </div> : <div className="empty-state"><div><FolderOpen size={28} /></div><strong>{query ? 'No matching reports' : 'No reports yet'}</strong><p>{query ? 'Try another search term.' : 'Your generated daily reports will appear here.'}</p>
                 {!query && <button className="primary-button" onClick={() => setPage('create')}><FilePlus2 size={16} /> Create your first report</button>}</div>}
             </div>
           </>}
-          <footer>HR Daily Report Manager <span>·</span> Offline-first local document history</footer>
+          <footer>Inspectors Report <span>·</span> Offline-first local document history</footer>
         </div>
       </main>
+      <nav className="bottom-nav" aria-label="Main navigation">
+        <button className={page === 'collections' ? 'active' : ''} onClick={() => { setPage('collections'); setMoreMenu(false); }}><Home size={19}/><span>Daily</span></button>
+        <button className={page === 'accounts' ? 'active' : ''} onClick={() => { setPage('accounts'); setMoreMenu(false); }}><Users size={19}/><span>Accounts</span></button>
+        <button className={page === 'create' ? 'active' : ''} onClick={() => { setPage('create'); setMoreMenu(false); }}><FilePlus2 size={19}/><span>Create</span></button>
+        <button className={page === 'period' ? 'active' : ''} onClick={() => { setPage('period'); setMoreMenu(false); }}><CalendarDays size={19}/><span>Reports</span></button>
+        <button className={['history','backups'].includes(page) || moreMenu ? 'active' : ''} onClick={() => setMoreMenu(value => !value)}><MoreHorizontal size={19}/><span>More</span></button>
+      </nav>
+      {moreMenu && <div className="more-menu">
+        <button onClick={() => { setPage('history'); setMoreMenu(false); }}><Archive size={16}/> Report History</button>
+        <button onClick={() => { setPage('backups'); setMoreMenu(false); }}><ShieldCheck size={16}/> Backup & Restore</button>
+      </div>}
     </div>
   );
 }
