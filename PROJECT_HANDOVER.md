@@ -1,11 +1,11 @@
-# Report Maker App — Technical Handover
+# Inspectors Report — Technical Handover
 
 Last updated: 2026-12-09
 
-## Repository state
+## Branding\n- User-facing app name: `Inspectors Report`.\n- PWA/browser title and manifest use the new name and navy/blue inspection icon.\n- Capacitor `appName` is `Inspectors Report`; the existing Android `appId` remains unchanged to preserve upgrade compatibility and local IndexedDB data.\n- Android CI generates native launcher icons from `public/app-icon.svg` using Capacitor Assets.\n\n## Repository state
 - Repository: `tanees-ahmad-10/Report-Maker-App`
 - Active development branch: `feature/accounts-bottom-nav-urdu-history`
-- Latest change in this handover: `4105445567d439cb5550d16e8ea1284414a93548`
+- Latest change in this handover: branding update pending GitHub Actions verification.
 - The feature branch is separate from `main`; do not assume changes are merged.
 - Android APK validation is performed through GitHub Actions. Never describe a build as successful until its workflow run reports success.
 
