@@ -281,7 +281,7 @@ function App() {
         </header>
         <div className="content">
           {notice && <div className="notice"><CheckCircle2 size={17} /> {notice}<button onClick={() => setNotice('')}>×</button></div>}
-          {page === 'collections' ? <DailyCollections onNotice={setNotice} /> : page === 'accounts' ? <EmployeeDirectory employees={savedEmployees} onRefresh={refresh} onNotice={setNotice} /> : page === 'create' ? <>
+          {page === 'collections' ? <DailyCollections onNotice={setNotice} onRefreshDirectory={refresh} /> : page === 'accounts' ? <EmployeeDirectory employees={savedEmployees} onRefresh={refresh} onNotice={setNotice} /> : page === 'create' ? <>
             <div className="page-heading">
               <div><div className="eyebrow">QUICK REPORT</div><h1>Create a report PDF now</h1>
                 <p>Enter everyone’s updates and generate a PDF right away. To save reports one at a time, use Daily Reports.</p></div>
