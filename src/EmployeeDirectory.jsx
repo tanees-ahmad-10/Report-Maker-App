@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Search, Plus, Pencil, UserRound, UserCheck, UserX, X, Save, ChevronLeft, ChevronRight, CalendarDays, ArrowLeft } from 'lucide-react';
-import { saveEmployeeRecord, setEmployeeActive, getCollections, getSubmissions } from './services/database';
+import { saveEmployeeRecord, setEmployeeActive, getCollections, getSubmissions, saveCollection, saveCollectionMember, saveSubmission, saveEmployee, createAutoBackup } from './services/database';
 
 const pad = value => String(value).padStart(2, '0');
 const dateKey = date => `${date.getFullYear()}-${pad(date.getMonth()+1)}-${pad(date.getDate())}`;
@@ -9,7 +9,7 @@ const sameEmployee = (entry, person) => entry.employeeId === person.id || String
 export default function EmployeeDirectory({ employees, onRefresh, onNotice }) {
   const [query,setQuery]=useState(''),[name,setName]=useState(''),[editingId,setEditingId]=useState(null),[showForm,setShowForm]=useState(false),[busy,setBusy]=useState(false);
   const [selectedEmployee,setSelectedEmployee]=useState(null),[month,setMonth]=useState(()=>new Date()),[calendarRows,setCalendarRows]=useState([]),[selectedDate,setSelectedDate]=useState('');
-  const [calendarBusy,setCalendarBusy]=useState(false);
+  const [calendarBusy,setCalendarBusy]=useState(false),[reportDraft,setReportDraft]=useState(''),[savingReport,setSavingReport]=useState(false);
   const activeCount=employees.filter(person=>person.active!==false).length;
   const filtered=useMemo(()=>employees.filter(person=>person.name.toLowerCase().includes(query.trim().toLowerCase())),[employees,query]);
   function add(){setEditingId(null);setName('');setShowForm(true)}
@@ -54,6 +54,45 @@ export default function EmployeeDirectory({ employees, onRefresh, onNotice }) {
   const selectedRow=calendarRows.find(item=>item.collection.reportDate===selectedDate);
   const selectedSubmission=selectedRow?.submissions.find(item=>sameEmployee(item,selectedEmployee));
   const selectedMember=selectedRow?.collection.members?.find(item=>item.status!=='removed'&&(item.employeeId===selectedEmployee.id||String(item.employeeNameSnapshot||'').trim().toLocaleLowerCase()===selectedEmployee.name.trim().toLocaleLowerCase()));
+
+  function chooseCalendarDate(key){
+    const row=calendarRows.find(item=>item.collection.reportDate===key);
+    const submission=row?.submissions.find(item=>sameEmployee(item,selectedEmployee));
+    setSelectedDate(key);
+    setReportDraft(submission?.reportText||'');
+  }
+
+  async function saveCalendarReport(){
+    const report=reportDraft.trim();
+    if(!selectedEmployee||!selectedDate||!report){onNotice('Enter the work report before saving.');return}
+    setSavingReport(true);
+    try{
+      let collection=calendarRows.find(item=>item.collection.reportDate===selectedDate)?.collection||null;
+      const now=Date.now();
+      if(!collection){
+        const people=employees.filter(person=>person.active!==false||person.id===selectedEmployee.id);
+        const id=(globalThis.crypto?.randomUUID&&globalThis.crypto.randomUUID())||('hr-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2));
+        collection={id,title:'Daily Work Report',reportDate:selectedDate,status:'in_progress',members:people.map(person=>({id:(globalThis.crypto?.randomUUID&&globalThis.crypto.randomUUID())||('member-'+Math.random().toString(36).slice(2)),collectionId:id,employeeId:person.id,employeeNameSnapshot:person.name,status:'pending',addedAt:now})),createdAt:now,updatedAt:now,currentVersion:0};
+        await saveCollection(collection);
+      }
+      const allSubmissions=await getSubmissions(collection.id);
+      let member=(collection.members||[]).find(item=>item.status!=='removed'&&(item.employeeId===selectedEmployee.id||String(item.employeeNameSnapshot||'').trim().toLocaleLowerCase()===selectedEmployee.name.trim().toLocaleLowerCase()));
+      const previous=allSubmissions.find(item=>sameEmployee(item,selectedEmployee));
+      if(!member&&previous)member=(collection.members||[]).find(item=>item.id===previous.memberId);
+      if(!member)member={id:(globalThis.crypto?.randomUUID&&globalThis.crypto.randomUUID())||('member-'+Math.random().toString(36).slice(2)),collectionId:collection.id,employeeId:selectedEmployee.id,employeeNameSnapshot:selectedEmployee.name,status:'pending',addedAt:now};
+      await saveCollectionMember({...member,collectionId:collection.id,employeeId:selectedEmployee.id,employeeNameSnapshot:selectedEmployee.name,status:'pending',updatedAt:now});
+      await saveSubmission({id:previous?.id||(collection.id+':'+member.id),collectionId:collection.id,memberId:member.id,employeeId:selectedEmployee.id,employeeNameSnapshot:selectedEmployee.name,reportText:report,submittedAt:previous?.submittedAt||now,updatedAt:now,createdAt:previous?.createdAt||now});
+      await saveEmployee(selectedEmployee.name,now);
+      await createAutoBackup();
+      const collections=await getCollections();
+      const rows=await Promise.all(collections.map(async item=>({collection:item,submissions:await getSubmissions(item.id)})));
+      setCalendarRows(rows);
+      setReportDraft(report);
+      onNotice(selectedEmployee.name+' report for '+selectedDate+' was saved.');
+    }catch(error){onNotice(error.message||'Could not save this daily report.')}
+    finally{setSavingReport(false)}
+  }
+
   const counts={received:0,missing:0,pending:0};
   calendarRows.forEach(row=>{const status=getDayStatus(row.collection.reportDate);if(status!=='none')counts[status]++});
 
@@ -67,12 +106,12 @@ export default function EmployeeDirectory({ employees, onRefresh, onNotice }) {
     <section className="panel employee-calendar-panel">
       <div className="calendar-header"><div><div className="eyebrow">MONTHLY ATTENDANCE</div><h2>{month.toLocaleDateString(undefined,{month:'long',year:'numeric'})}</h2></div><div className="calendar-navigation"><button className="icon-button" aria-label="Previous month" onClick={()=>setMonth(new Date(month.getFullYear(),month.getMonth()-1,1))}><ChevronLeft size={19}/></button><button className="icon-button" aria-label="Next month" onClick={()=>setMonth(new Date(month.getFullYear(),month.getMonth()+1,1))}><ChevronRight size={19}/></button></div></div>
       <div className="calendar-legend"><span><i className="calendar-dot received"/> Report received</span><span><i className="calendar-dot missing"/> Not received</span><span><i className="calendar-dot pending"/> Pending</span></div>
-      <div className="employee-calendar-grid">{['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(day=><div className="calendar-weekday" key={day}>{day}</div>)}{cells.map((day,index)=>{if(!day)return <div className="calendar-empty" key={`blank-${index}`}/>;const key=dateKey(new Date(month.getFullYear(),month.getMonth(),day));const status=getDayStatus(key);return <button key={key} className={`calendar-day ${status} ${selectedDate===key?'chosen':''}`} disabled={status==='none'} onClick={()=>setSelectedDate(key)}><span>{day}</span>{status!=='none'&&<i/>}</button>})}</div>
+      <div className="employee-calendar-grid">{['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(day=><div className="calendar-weekday" key={day}>{day}</div>)}{cells.map((day,index)=>{if(!day)return <div className="calendar-empty" key={`blank-${index}`}/>;const key=dateKey(new Date(month.getFullYear(),month.getMonth(),day));const status=getDayStatus(key);return <button key={key} className={`calendar-day ${status} ${selectedDate===key?'chosen':''}`} onClick={()=>chooseCalendarDate(key)}><span>{day}</span>{status!=='none'&&<i/>}</button>})}</div>
       {calendarBusy&&<p className="calendar-help">Loading employee report history…</p>}
-      {!calendarBusy&&<p className="calendar-help">Only dates with a saved Daily Report collection are marked. Select a coloured date to view its status and report.</p>}
+      {!calendarBusy&&<p className="calendar-help">Only dates with a saved Daily Report collection are marked. Tap any date to view its status or add/edit this employee's report.</p>}
     </section>
     {selectedDate&&<section className="panel employee-day-detail"><div className="panel-heading"><div><div className="eyebrow">SELECTED DATE</div><h2>{new Date(`${selectedDate}T00:00:00`).toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</h2></div><span className={`calendar-status-pill ${getDayStatus(selectedDate)}`}>{getDayStatus(selectedDate)==='received'?'Report received':getDayStatus(selectedDate)==='pending'?'Pending':getDayStatus(selectedDate)==='missing'?'Not received':'No record'}</span></div>
-      {selectedSubmission?<><p className="saved-report-preview employee-day-report">{selectedSubmission.reportText}</p><span className="submission-time">Saved {new Date(selectedSubmission.updatedAt||selectedSubmission.createdAt).toLocaleString()}</span></>:<p className="calendar-help">{selectedMember?.status==='pending'?'This employee was marked pending for this day.':'No report was found for this employee on this date.'}</p>}
+      {selectedMember?.status==='pending'&&!selectedSubmission&&<p className="calendar-help">This employee is pending for this day. You can add the report below.</p>}<label className="employee-report-entry-label" htmlFor="employee-calendar-report">DAILY WORK REPORT</label><textarea id="employee-calendar-report" className="simple-report-textarea employee-calendar-report-input" value={reportDraft} onChange={event=>setReportDraft(event.target.value)} placeholder={selectedSubmission?'Edit this employee’s saved report…':'Enter this employee’s work report for this date…'}/>{selectedSubmission&&<span className="submission-time">Previously saved {new Date(selectedSubmission.updatedAt||selectedSubmission.createdAt).toLocaleString()}</span>}<div className="simple-report-actions"><button className="primary-button" disabled={savingReport||!reportDraft.trim()} onClick={saveCalendarReport}><Save size={15}/>{savingReport?'Saving…':selectedSubmission?'Update daily report':'Save daily report'}</button></div><p className="calendar-help">Saving here also updates this date in Daily Reports and the employee’s calendar.</p>
     </section>}
     {showForm&&<div className="account-modal-backdrop" role="presentation" onClick={event=>{if(event.target===event.currentTarget)close()}}><section className="panel account-modal" role="dialog" aria-modal="true"><div className="panel-heading"><div><h2>Edit employee</h2><p>Employee names are kept on this device.</p></div><button className="icon-button" onClick={close}><X size={19}/></button></div><label htmlFor="account-name">EMPLOYEE FULL NAME</label><input id="account-name" className="simple-report-input" autoFocus value={name} onChange={event=>setName(event.target.value)} onKeyDown={event=>{if(event.key==='Enter')save()}}/><div className="simple-report-actions"><button className="primary-button" disabled={busy} onClick={save}><Save size={15}/>{busy?'Saving…':'Save employee'}</button><button className="secondary-button" onClick={close} disabled={busy}>Cancel</button></div></section></div>}
   </div>;
