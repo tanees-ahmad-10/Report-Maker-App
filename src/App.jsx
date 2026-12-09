@@ -11,7 +11,11 @@ import DailyCollections from './DailyCollections';
 
 const today = () => new Date().toISOString().slice(0, 10);
 const categories = ['Daily HR Report', 'General', 'Office', 'Operations', 'Sales', 'Other'];
-const blankEmployee = () => ({ id: crypto.randomUUID(), name: '', report: '' });
+const makeId = () => {
+  try { if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID(); } catch { /* older Android WebViews */ }
+  return `hr-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+};
+const blankEmployee = () => ({ id: makeId(), name: '', report: '' });
 
 function App() {
   const [page, setPage] = useState('collections');
