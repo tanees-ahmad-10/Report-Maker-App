@@ -1,5 +1,5 @@
 import { jsPDF } from 'jspdf';
-import notoNaskhArabicUrl from '../assets/NotoNaskhArabic.ttf?url';
+const notoNaskhArabicUrl = `${import.meta.env.BASE_URL}fonts/NotoNaskhArabic.ttf`;
 
 let arabicFontBase64Promise;
 const hasArabic = value => /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]/.test(String(value || ''));
