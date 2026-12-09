@@ -1,0 +1,43 @@
+# Report Maker App — Technical Handover
+
+Last updated: 2026-12-09
+
+## Repository state
+- Repository: `tanees-ahmad-10/Report-Maker-App`
+- Active development branch: `feature/accounts-bottom-nav-urdu-history`
+- Latest change in this handover: `4105445567d439cb5550d16e8ea1284414a93548`
+- The feature branch is separate from `main`; do not assume changes are merged.
+- Android APK validation is performed through GitHub Actions. Never describe a build as successful until its workflow run reports success.
+
+## Architecture
+- React + Vite frontend; Capacitor packages the web app for Android.
+- Offline-first storage uses IndexedDB database `text-to-pdf-manager`, schema version 4.
+- IndexedDB stores: `documents`, `employees`, `backups`, `collections`, `submissions`, and `pdfVersions`.
+- `src/services/database.js`: IndexedDB access, report persistence, PDF versions, backup/restore.
+- `src/App.jsx`: navigation, quick PDF creation, weekly/monthly aggregation, Report History, backup/restore.
+- `src/DailyCollections.jsx`: Daily Reports page; saves each person's report to a collection and submission, then optionally generates a combined PDF.
+- `src/EmployeeDirectory.jsx`: Accounts directory and per-employee calendar; calendar report saves use the same collections/submissions stores.
+- `src/services/pdfService.js`: PDF generation and printing.
+- `src/services/urdu.js`: approximate Roman Urdu conversion.
+
+## Current features
+- Bottom navigation: Daily, Accounts, Create, Reports, More.
+- Employee Accounts directory with active/inactive status and calendar.
+- Daily reports can be saved one person at a time and edited.
+- Daily combined PDFs are optional and stored as PDF versions plus document history records.
+- Weekly/monthly reports group daily employee submissions by employee and date.
+- Report History contains generated PDFs and now also projects individual saved account/daily submissions as printable history rows. Projected rows do not duplicate or mutate the underlying submission and are not independently deletable.
+- Urdu text output and optional approximate Roman Urdu conversion.
+- On-device snapshots and JSON backup/restore.
+
+## Recent fixes
+- `3ee0391ba92c40ba69df6ea6cfac846483addaa3`: null-safe employee calendar lookups and filtering of invalid rows/submissions; this fixed the reported null `id` crash path.
+- `3f7d380acd7a865f189c14c76cc8e6f09e323811`: Report History now includes individual saved submissions from Accounts/Daily collections as derived printable entries.
+- `91b08ca43dfe9075db0136ecbb9a915be07fd184`: Account calendar saves refresh the shared app data so other screens see new entries.
+- `4105445567d439cb5550d16e8ea1284414a93548`: weekly/monthly aggregation no longer discards a saved submission solely because its member link is absent from the collection's current member array; it still requires a valid name and report text.
+
+## Verification and pending work
+- GitHub Actions runs for the latest changes were in progress at the time of this update. Check the latest run on the feature branch before distributing an APK.
+- Manual Android verification is still required for: save from Accounts calendar; confirm entry in Daily; confirm weekly and monthly preview and generated PDFs; confirm Report History row and Reprint; confirm editing an existing report does not duplicate it; confirm data survives app restart.
+- Preserve IndexedDB data during updates. Do not ask the user to clear app data or uninstall the app as a routine troubleshooting step.
+- Keep this file updated whenever architecture, features, bugs, fixes, commits, or pending tasks change.
