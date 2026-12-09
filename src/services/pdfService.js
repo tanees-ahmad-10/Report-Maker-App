@@ -21,7 +21,9 @@ function setContentFont(pdf, value, bold = false) {
 function drawLine(pdf, line, x, y, width) {
   if (hasArabic(line)) {
     const shaped = typeof pdf.processArabic === 'function' ? pdf.processArabic(line) : line;
-    pdf.text(shaped, x + width, y, { align: 'right', isInputRtl: true });
+    // processArabic already converts logical Urdu into joined visual glyph order. Do not
+    // ask jsPDF to reorder it a second time (isInputRtl caused the reversed output).
+    pdf.text(shaped, x + width, y, { align: 'right' });
   } else pdf.text(line, x, y);
 }
 
