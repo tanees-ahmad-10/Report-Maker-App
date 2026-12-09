@@ -279,7 +279,6 @@ function App() {
     <div className="app-shell">
       <main className="main-area">
         <header className="topbar">
-          <button className="icon-button menu-button" onClick={() => setMobileMenu(true)}><Menu /></button>
           <div className="breadcrumb">HR Workspace <span>/</span> {page === 'collections' ? 'Daily Reports' : page === 'accounts' ? 'Accounts' : page === 'create' ? 'Create PDF Now' : page === 'period' ? 'Weekly / Monthly Reports' : page === 'history' ? 'Report History' : 'Backup & Restore'}</div>
           <div className="top-date"><CalendarDays size={15} /> {new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}</div>
         </header>
