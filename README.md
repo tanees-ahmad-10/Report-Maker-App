@@ -8,9 +8,13 @@ A local-first HR reporting app for Android and PC. It uses one React + Vite code
 - Daily Reports page: save each person’s report as it arrives and resume later
 - Generate one combined daily PDF when you decide all reports for that day have been entered
 - Edit saved entries and reopen earlier PDF versions
+- Permanent employee Accounts directory with search, edit, activate/deactivate
+- Bottom navigation for Daily, Accounts, Create, Reports and More
 - Recently used employee-name directory
 - Weekly and monthly employee-wise consolidated reports
-- A4 PDF generation, report history, search and reprint
+- A4 PDF generation with a bundled Noto Naskh Arabic font for Urdu/Arabic output, report history, search and reprint
+- Optional approximate Urdu-to-Roman-Urdu PDF output without changing saved source text
+- Daily collection PDF versions also appear in Report History
 - Local IndexedDB storage on each device, including durable collection/member/submission records
 - Automatic on-device snapshots (latest five retained)
 - Manual JSON backup including saved daily entries, PDF versions and older collection data
@@ -26,7 +30,7 @@ A local-first HR reporting app for Android and PC. It uses one React + Vite code
 - The two devices have separate databases. There is no cloud sync.
 - Export a JSON backup on one device and import it on the other to transfer data.
 - Automatic snapshots are local safety copies, not protection against uninstalling the app, clearing app/browser data, or losing the device. Export manual backups regularly to another location.
-- The app interface and PDF generation work offline after the PWA has been installed/cached or the Android APK has been installed.
+- The app interface and PDF generation work offline after the PWA has been installed/cached or the Android APK has been installed. The Urdu font is bundled locally; no font CDN is required.
 
 ## Requirements
 
@@ -116,3 +120,7 @@ There is no required employee directory or pending list in this workflow. The ap
 ## GitHub Copilot review
 
 The ZIP also includes `COPILOT_REVIEW_PROMPT.md`. Open it in Copilot Agent Mode after uploading the project to GitHub so Copilot can audit and improve the integrated collection feature, run the available checks, and report any remaining issues.
+
+## GitHub Actions artifacts
+
+The **Android Debug APK** workflow runs when changes are pushed to `main` or a `feature/**` branch, and can also be started manually from the Actions tab. It builds the Capacitor Android project and uploads two artifacts: `hr-daily-report-manager-debug-apk` (the installable debug APK) and `hr-daily-report-manager-web-build` (the built web app). Workflow artifacts are retained for 30 days. The debug APK is intended for testing and is not a signed Play Store release.
