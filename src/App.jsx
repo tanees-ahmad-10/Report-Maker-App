@@ -49,6 +49,19 @@ function App() {
         }
       }));
       if (legacyNames.size) await Promise.all([...legacyNames.values()].map(person => saveEmployee(person.name, person.lastUsedAt)));
+      // Migrate names from earlier Daily Reports submissions into the permanent directory.
+      const collections = await getCollections();
+      for (const collection of collections) {
+        const submissions = await getSubmissions(collection.id);
+        for (const submission of submissions) {
+          const cleanName = String(submission.employeeNameSnapshot || '').trim().replace(/\\s+/g, ' ');
+          const id = cleanName.toLocaleLowerCase();
+          if (cleanName && !knownNames.has(id)) {
+            await saveEmployee(cleanName, submission.updatedAt || submission.createdAt || Date.now());
+            knownNames.add(id);
+          }
+        }
+      }
       setSavedEmployees(await getEmployees());
     }
     catch { setNotice('Could not access local document storage. Try a modern browser.'); }
