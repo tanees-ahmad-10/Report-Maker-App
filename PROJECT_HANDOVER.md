@@ -30,7 +30,7 @@ Last updated: 2026-12-09
 - Urdu text output and optional approximate Roman Urdu conversion.
 - On-device snapshots and JSON backup/restore.
 
-## Recent fixes
+## Urdu PDF and employee language preferences\n- Urdu PDF rendering uses the bundled Noto Naskh Arabic font and jsPDF Arabic shaping. `isInputRtl` is intentionally not combined with already-shaped glyphs because it reorders the text a second time.\n- Accounts stores a per-employee `pdfLanguage` preference (`urdu` or `roman`). Weekly/monthly PDFs use that preference per employee; original saved report text is not modified. Existing employees default to Urdu.\n\n## Recent fixes
 - `3ee0391ba92c40ba69df6ea6cfac846483addaa3`: null-safe employee calendar lookups and filtering of invalid rows/submissions; this fixed the reported null `id` crash path.
 - `3f7d380acd7a865f189c14c76cc8e6f09e323811`: Report History now includes individual saved submissions from Accounts/Daily collections as derived printable entries.
 - `91b08ca43dfe9075db0136ecbb9a915be07fd184`: Account calendar saves refresh the shared app data so other screens see new entries.
