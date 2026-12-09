@@ -1,6 +1,6 @@
-# HR Daily Report Manager — Offline Edition
+# Inspectors Report — Offline Edition
 
-A local-first HR reporting app for Android and PC. It uses one React + Vite codebase, runs offline after installation/setup, and does not require a cloud database.
+A local-first inspection reporting app for Android and PC. It uses one React + Vite codebase, runs offline after installation/setup, and does not require a cloud database.
 
 ## Included features
 
