@@ -295,7 +295,7 @@ function App() {
     <div className="app-shell">
       <main className="main-area">
         <header className="topbar">
-          <div className="breadcrumb">HR Workspace <span>/</span> {page === 'collections' ? 'Daily Reports' : page === 'accounts' ? 'Accounts' : page === 'create' ? 'Create PDF Now' : page === 'period' ? 'Weekly / Monthly Reports' : page === 'history' ? 'Report History' : 'Backup & Restore'}</div>
+          <div className="breadcrumb">Inspectors Report <span>/</span> {page === 'collections' ? 'Daily Reports' : page === 'accounts' ? 'Accounts' : page === 'create' ? 'Create PDF Now' : page === 'period' ? 'Weekly / Monthly Reports' : page === 'history' ? 'Report History' : 'Backup & Restore'}</div>
           <div className="top-date"><CalendarDays size={15} /> {new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}</div>
         </header>
         <div className="content">
@@ -441,7 +441,7 @@ function App() {
                 {!query && <button className="primary-button" onClick={() => setPage('create')}><FilePlus2 size={16} /> Create your first report</button>}</div>}
             </div>
           </>}
-          <footer>HR Daily Report Manager <span>·</span> Offline-first local document history</footer>
+          <footer>Inspectors Report <span>·</span> Offline-first local document history</footer>
         </div>
       </main>
       <nav className="bottom-nav" aria-label="Main navigation">
