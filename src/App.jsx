@@ -174,10 +174,8 @@ function App() {
     });
     const collections = await getCollections();
     for (const collection of collections.filter(item => item.reportDate >= periodStart && item.reportDate <= periodEnd)) {
-      const memberIds = new Set((collection.members || []).map(member => member.id));
-      const submissions = await getSubmissions(collection.id);
+      const submissions = (await getSubmissions(collection.id)).filter(Boolean);
       for (const submission of submissions) {
-        if (!memberIds.has(submission.memberId)) continue;
         const name = String(submission.employeeNameSnapshot || '').trim();
         const report = String(submission.reportText || '').trim();
         if (!name || !report) continue;
