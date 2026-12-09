@@ -76,7 +76,9 @@ export default function DailyCollections({ onNotice, onRefreshDirectory }) {
     }
 
     const now = Date.now();
-    const expectedMembers = directoryEmployees.map(person => ({ id: uid(), collectionId: null, employeeId: person.id, employeeNameSnapshot: person.name, status: 'pending', addedAt: now }));
+    const activePeople = (await getEmployees()).filter(person => person.active !== false);
+    setDirectoryEmployees(activePeople);
+    const expectedMembers = activePeople.map(person => ({ id: uid(), collectionId: null, employeeId: person.id, employeeNameSnapshot: person.name, status: 'pending', addedAt: now }));
     const collection = {
       id: uid(),
       title: 'Daily Work Report',
