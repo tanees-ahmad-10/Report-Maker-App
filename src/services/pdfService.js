@@ -2,7 +2,7 @@ import { jsPDF } from 'jspdf';
 import notoNaskhArabicUrl from '../assets/NotoNaskhArabic.ttf?url';
 
 let arabicFontBase64Promise;
-const hasArabic = value => /[\\u0600-\\u06FF\\u0750-\\u077F\\u08A0-\\u08FF]/.test(String(value || ''));
+const hasArabic = value => /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]/.test(String(value || ''));
 async function addArabicFont(pdf) {
   if (!arabicFontBase64Promise) arabicFontBase64Promise = fetch(notoNaskhArabicUrl).then(response => {
     if (!response.ok) throw new Error('Could not load the bundled Urdu PDF font.');
