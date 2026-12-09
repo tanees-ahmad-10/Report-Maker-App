@@ -5,7 +5,7 @@ Last updated: 2026-12-09
 ## Branding\n- User-facing app name: `Inspectors Report`.\n- PWA/browser title and manifest use the new name and navy/blue inspection icon.\n- Capacitor `appName` is `Inspectors Report`; the existing Android `appId` remains unchanged to preserve upgrade compatibility and local IndexedDB data.\n- Android CI generates native launcher icons from `public/app-icon.svg` using Capacitor Assets.\n\n## Repository state
 - Repository: `tanees-ahmad-10/Report-Maker-App`
 - Active development branch: `feature/accounts-bottom-nav-urdu-history`
-- Latest change in this handover: branding update pending GitHub Actions verification.
+- Latest branding commits: `21719108a9032cce1d6b9ad14b6a436489e6be3b` (SVG app icon), `c811ea878ba32a3ffcabe3e3defc248d9b8d2f6e` (Capacitor app name), `ca4a37e47e625404cda79db0050679abd4e20e5b` (PWA manifest), `8613a34197ba2459ccc01f7184c5ca7fa2c9e1e5` (browser title), `7cda05c395d66d93b685d4f6801f4be1db8b7949` (visible app chrome), and `b19964b952fad808539063eda3ab58c0f0b91540` (Android icon generation in CI).
 - The feature branch is separate from `main`; do not assume changes are merged.
 - Android APK validation is performed through GitHub Actions. Never describe a build as successful until its workflow run reports success.
 
@@ -37,7 +37,7 @@ Last updated: 2026-12-09
 - `4105445567d439cb5550d16e8ea1284414a93548`: weekly/monthly aggregation no longer discards a saved submission solely because its member link is absent from the collection's current member array; it still requires a valid name and report text.
 
 ## Verification and pending work
-- GitHub Actions runs for the latest changes were in progress at the time of this update. Check the latest run on the feature branch before distributing an APK.
+- Branding update triggers Android Debug APK GitHub Actions validation. Confirm the latest feature-branch run succeeds before distributing an APK; launcher icon generation now runs in CI from `public/app-icon.svg`.
 - Manual Android verification is still required for: save from Accounts calendar; confirm entry in Daily; confirm weekly and monthly preview and generated PDFs; confirm Report History row and Reprint; confirm editing an existing report does not duplicate it; confirm data survives app restart.
 - Preserve IndexedDB data during updates. Do not ask the user to clear app data or uninstall the app as a routine troubleshooting step.
 - Keep this file updated whenever architecture, features, bugs, fixes, commits, or pending tasks change.
